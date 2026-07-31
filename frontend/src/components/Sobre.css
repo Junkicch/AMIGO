@@ -1,0 +1,19 @@
+.sobre-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: justify;
+  line-height: 1.8;
+  gap: 1.5rem;
+}
+
+.sobre-body h1 {
+  font-size: 2rem;
+  color: #646cff;
+  margin-bottom: 0.5rem;
+}

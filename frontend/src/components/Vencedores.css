@@ -1,0 +1,49 @@
+.vencedores-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.vencedores-page h1 {
+  font-size: 2rem;
+  margin-bottom: 10px;
+  color: #646cff;
+  padding: 2rem 0 0;
+}
+
+.vencedores-section {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 3rem 2rem;
+}
+
+.vencedores-section-inner {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  max-width: 800px;
+  width: 100%;
+}
+
+.vencedores-section:nth-child(2) { background-color: #1a1a1a; }
+.vencedores-section:nth-child(3) { background-color: #222; }
+.vencedores-section:nth-child(4) { background-color: #2a2a2a; }
+.vencedores-section:nth-child(5) { background-color: #333; }
+.vencedores-section:nth-child(6) { background-color: #3a3a3a; }
+
+.vencedores-page-rect {
+  min-width: 200px;
+  width: 200px;
+  height: 300px;
+  border: 1px solid #555;
+  border-radius: 4px;
+  background-color: #1a1a1a;
+}
+
+.vencedores-page-text {
+  text-align: justify;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.87);
+}

@@ -1,0 +1,215 @@
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.slider {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.slider:hover .slider-btn{
+  opacity:1;
+}
+.slider-track {
+  display: flex;
+  transition: transform 0.3s ease;
+  height: 100%;
+}
+
+.slider-slide {
+  min-width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  background-color: #1a1a1a;
+  user-select: none;
+}
+
+.slider-btn {
+  opacity: 0;
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 50px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s, opacity 0.3s;
+  z-index: 1;
+}
+
+.slider-btn-left {
+  left: 0;
+  background: linear-gradient(to right, rgba(0,0,0,0.5), transparent);
+}
+
+.slider-btn-right {
+  right: 0;
+  background: linear-gradient(to left, rgba(0,0,0,0.5), transparent);
+}
+
+.slider-btn:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.slider-btn-left:hover {
+  background: linear-gradient(to right, rgba(255,255,255,0.15), transparent);
+}
+
+.slider-btn-right:hover {
+  background: linear-gradient(to left, rgba(255,255,255,0.15), transparent);
+}
+
+.arrow {
+  font-size: 2rem;
+  color: transparent;
+  transition: color 0.2s;
+  line-height: 1;
+}
+
+.slider-btn:hover .arrow {
+  color: #fff;
+}
+
+.slider-controls {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  z-index: 2;
+  opacity: 0;
+}
+
+.dot {
+  width: 15px;
+  height: 2px;
+  border-radius: 2px;
+  background-color: #555;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.dot.active {
+  background-color: #646cff;
+}
+
+.vencedores {
+  position: relative;
+  text-align: center;
+  background-color: gray;
+  width:100vw;
+  padding: 2rem 2rem;
+}
+
+.vencedores-arrow {
+  position: absolute;
+  top: 1rem;
+  right: 1.5rem;
+  font-size: 3rem;
+  color: #fff;
+  cursor: pointer;
+  transition: color 0.2s;
+  line-height: 1;
+}
+
+.vencedores-arrow:hover {
+  color: #000;
+}
+
+.vencedores-title {
+  font-size: 1.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.vencedores-grid {
+  display: flex;
+  justify-content: center;
+  gap: 4rem;
+}
+
+.vencedor-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vencedor-rect {
+  width: 150px;
+  height: 200px;
+  border: 1px solid #555;
+  border-radius: 4px;
+  background-color: #1a1a1a;
+}
+
+.vencedor-label {
+  font-size: 0.875rem;
+  color: white;
+}
+
+.recomendacoes {
+  position: relative;
+  text-align: center;
+  background-color: #333;
+  width:100vw;
+  padding: 2rem 2rem;
+}
+
+.recomendacoes-arrow {
+  position: absolute;
+  top: 1rem;
+  right: 1.5rem;
+  font-size: 3rem;
+  color: #fff;
+  cursor: pointer;
+  transition: color 0.2s;
+  line-height: 1;
+}
+
+.recomendacoes-arrow:hover {
+  color: #000;
+}
+
+.recomendacoes-title {
+  font-size: 1.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.recomendacoes-grid {
+  display: flex;
+  justify-content: center;
+  gap: 4rem;
+}
+
+.recomendacao-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.recomendacao-rect {
+  width: 150px;
+  height: 200px;
+  border: 1px solid #555;
+  border-radius: 4px;
+  background-color: #1a1a1a;
+}
+
+.recomendacao-label {
+  font-size: 0.875rem;
+  color: white;
+}
