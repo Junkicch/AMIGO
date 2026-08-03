@@ -57,48 +57,52 @@ function Admin() {
     setError('')
 
     const token = localStorage.getItem('token')
-    const headers = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
-    }
 
     try {
       let url = ''
-      let body = {}
+      let body
       let method = 'POST'
+      let headers = { 'Authorization': `Bearer ${token}` }
 
       if (activeTab === 'register') {
         url = 'http://localhost:3001/api/admin/register'
-        body = { name: formData.name, email: formData.email, password: formData.password }
+        body = JSON.stringify({ name: formData.name, email: formData.email, password: formData.password })
+        headers['Content-Type'] = 'application/json'
       } else if (activeTab === 'indicados') {
         if (editingId) {
           url = `http://localhost:3001/api/admin/indicados/${editingId}`
           method = 'PUT'
-          body = { image: formData.image }
+          body = new FormData()
+          if (formData.imageFile) {
+            body.append('image', formData.imageFile)
+          }
         } else {
           url = 'http://localhost:3001/api/indicados'
-          body = { 
+          body = JSON.stringify({ 
             name: formData.name, 
             category: formData.category, 
             place: formData.place, 
             points: formData.points,
-            user_id: user.id,
-            image: formData.image || null
-          }
+            user_id: user.id
+          })
+          headers['Content-Type'] = 'application/json'
         }
       } else if (activeTab === 'vencedores') {
         url = 'http://localhost:3001/api/admin/vencedores'
-        body = { year: formData.year, indicado_id: formData.indicado_id }
+        body = JSON.stringify({ year: formData.year, indicado_id: formData.indicado_id })
+        headers['Content-Type'] = 'application/json'
       } else if (activeTab === 'recomendacoes') {
         url = 'http://localhost:3001/api/admin/recomendacoes'
-        body = { name: formData.name, author: formData.author, month: formData.month, image: formData.image || null }
+        body = new FormData()
+        body.append('name', formData.name)
+        body.append('author', formData.author)
+        body.append('month', formData.month)
+        if (formData.imageFile) {
+          body.append('image', formData.imageFile)
+        }
       }
 
-      const response = await fetch(url, {
-        method,
-        headers,
-        body: JSON.stringify(body)
-      })
+      const response = await fetch(url, { method, headers, body })
 
       const data = await response.json()
 
@@ -120,13 +124,20 @@ function Admin() {
 
   const handleEditImage = (indicado) => {
     setEditingId(indicado.id)
-    setFormData({ image: indicado.image || '' })
+    setFormData({ imagePreview: indicado.image || '' })
     setMessage('')
     setError('')
   }
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value })
+  }
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      setFormData({ ...formData, imageFile: file, imagePreview: URL.createObjectURL(file) })
+    }
   }
 
   if (!user) return null
@@ -197,8 +208,11 @@ function Admin() {
               <form onSubmit={handleSubmit} className="admin-form">
                 <h2>Atualizar Imagem do Indicado</h2>
                 <div className="form-field">
-                  <label>URL da Imagem</label>
-                  <input type="url" name="image" value={formData.image || ''} onChange={handleChange} placeholder="https://..." />
+                  <label>Imagem</label>
+                  <input type="file" accept="image/*" onChange={handleFileChange} />
+                  {formData.imagePreview && (
+                    <img src={formData.imagePreview} alt="Preview" className="image-preview" />
+                  )}
                 </div>
                 <div className="form-actions">
                   <button type="submit" className="submit-btn">Salvar</button>
@@ -265,8 +279,11 @@ function Admin() {
               <input type="text" name="month" value={formData.month || ''} onChange={handleChange} required />
             </div>
             <div className="form-field">
-              <label>URL da Imagem</label>
-              <input type="url" name="image" value={formData.image || ''} onChange={handleChange} placeholder="https://..." />
+              <label>Imagem (opcional)</label>
+              <input type="file" accept="image/*" onChange={handleFileChange} />
+              {formData.imagePreview && (
+                <img src={formData.imagePreview} alt="Preview" className="image-preview" />
+              )}
             </div>
             <button type="submit" className="submit-btn">Adicionar</button>
           </form>
