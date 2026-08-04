@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { sanitize } from '../utils/sanitize'
 import './Auth.css'
 
 function Login() {
@@ -18,7 +19,7 @@ function Login() {
       const response = await fetch('http://localhost:3001/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, password })
+        body: JSON.stringify({ name: sanitize(name), password })
       })
 
       const data = await response.json()

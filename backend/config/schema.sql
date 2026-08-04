@@ -1,6 +1,6 @@
 CREATE TABLE users (
   id SERIAL PRIMARY KEY,
-  name VARCHAR(100) UNIQUE NOT NULL,
+  name VARCHAR(100) NOT NULL,
   password VARCHAR(255) NOT NULL,
   admin BOOLEAN NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -10,11 +10,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_token VARCHAR(255);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_token_expiry TIMESTAMP;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS locked BOOLEAN DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_attempts INTEGER DEFAULT 0;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255);
-
-INSERT INTO users (name, password, admin) VALUES ('Eric', 'Admin12!', true);
-INSERT INTO users (name, password, admin) VALUES ('Pedro', 'Admin12!', true);
-INSERT INTO users (name, password, admin) VALUES ('João', 'Jocola22!', false);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255) UNIQUE NOT NULL;
 
 CREATE TABLE indicados (
   id SERIAL PRIMARY KEY,
@@ -99,4 +95,14 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER trigger_limpar_recomendacoes
   AFTER INSERT ON vencedores
   FOR EACH ROW
-  EXECUTE FUNCTION limpar_recomendacoes_ano();;
+  EXECUTE FUNCTION limpar_recomendacoes_ano();
+
+CREATE TABLE audit_logs (
+  id SERIAL PRIMARY KEY,
+  user_id         INTEGER,
+  action          VARCHAR(100),
+  details         TEXT,
+  ip_address      VARCHAR(100),
+  user_agent      TEXT,
+  created_at      TIMESTAMP DEFAULT NOW()
+);

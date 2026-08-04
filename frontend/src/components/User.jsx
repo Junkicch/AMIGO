@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { sanitize } from '../utils/sanitize'
 import './User.css'
 
 function User() {
@@ -57,8 +58,8 @@ function User() {
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
-          name: formData.name,
-          category: formData.category,
+          name: sanitize(formData.name),
+          category: sanitize(formData.category),
           place: formData.place,
           points: formData.points,
           user_id: user.id

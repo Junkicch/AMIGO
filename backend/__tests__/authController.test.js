@@ -11,7 +11,7 @@ jest.unstable_mockModule('bcrypt', () => ({
   },
 }));
 
-jest.unstable_mockModule('../emailService.js', () => ({
+jest.unstable_mockModule('../services/emailService.js', () => ({
   default: { sendMail: jest.fn().mockResolvedValue(true) },
 }));
 
@@ -81,7 +81,7 @@ describe('../controllers/authController.js', () => {
 
   it('indicados - deve retornar 201', async () => {
     pool.query.mockResolvedValue({ rows: [{ id: 1 }] });
-    const req = { body: { name: 'nome', category: 'category', place: 1, points: 5, user_id: 1, image: 'url' } };
+    const req = { userId: 1, body: { name: 'nome', category: 'category', place: 1, points: 5 } };
     const res = mockRes();
     await authController.indicados(req, res);
     expect(res.json).toHaveBeenCalledWith({ message: 'Indicado registrado' });
@@ -98,14 +98,14 @@ describe('../controllers/authController.js', () => {
 
   it('vencedores - deve retornar 201', async () => {
     pool.query.mockResolvedValue({ rows: [{ id: 1 }] });
-    const req = { body: { year: 2001, indicado_id: 1 } };
+    const req = { body: { category: 'filme', year: 2001, indicado_id: 1 } };
     const res = mockRes();
     await authController.vencedores(req, res);
     expect(res.json).toHaveBeenCalledWith({ message: 'Vencedor registrado' });
   });
 
   it('vencedores - deve retornar error', async () => {
-    const req = { body: { year: 2101, indicado_id: 1 } };
+    const req = { body: { category: 'filme', year: 2101, indicado_id: 1 } };
     const res = mockRes();
     await authController.vencedores(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
@@ -198,13 +198,12 @@ describe('../controllers/authController.js', () => {
     expect(res.json).toHaveBeenCalledWith([{ id: 1, name: 'Indicado', user_id: 1 }]);
   });
 
-  it('user_list_indicados - deve retornar 401 se vazio', async () => {
+  it('user_list_indicados - deve retornar array vazio se vazio', async () => {
     pool.query.mockResolvedValue({ rows: [] });
     const req = { userId: 1 };
     const res = mockRes();
     await authController.user_list_indicados(req, res);
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Sem indicados' });
+    expect(res.json).toHaveBeenCalledWith([]);
   });
 
   it('update_indicado - deve retornar 400 sem arquivo', async () => {
@@ -216,7 +215,7 @@ describe('../controllers/authController.js', () => {
   });
 
   it('vencedores - deve retornar 400 com year 1899', async () => {
-    const req = { body: { year: 1899, indicado_id: 1 } };
+    const req = { body: { category: 'filme', year: 1899, indicado_id: 1 } };
     const res = mockRes();
     await authController.vencedores(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
@@ -252,7 +251,7 @@ describe('../controllers/authController.js', () => {
 
   it('indicados - deve sanitizar XSS no name', async () => {
     pool.query.mockResolvedValue({ rows: [{ id: 1 }] });
-    const req = { body: { name: '<script>Nome</script>', category: 'category', place: 1, points: 5, user_id: 1 } };
+    const req = { userId: 1, body: { name: '<script>Nome</script>', category: 'category', place: 1, points: 5 } };
     const res = mockRes();
     await authController.indicados(req, res);
     expect(res.status).toHaveBeenCalledWith(201);

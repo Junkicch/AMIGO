@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { sanitize } from '../utils/sanitize'
 import './Auth.css'
 
 function Register() {
@@ -65,7 +66,7 @@ function Register() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ name, email, password })
+        body: JSON.stringify({ name: sanitize(name), email: sanitize(email), password })
       })
 
       const data = await response.json()

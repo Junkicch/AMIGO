@@ -22,14 +22,12 @@ function NavBar({ page }) {
         {links.filter(l => l.id !== page).map(l => (
           <li key={l.id} className='nav-link'><a href={`#${l.id}`}>{l.label}</a></li>
         ))}
-        {user ? (
+        {user && (
           <li className='nav-link'>
             <a href={user.admin ? '#admin' : '#user'}>
               {user.name}
             </a>
           </li>
-        ) : (
-          <li className='nav-link'><a href="#login">Login</a></li>
         )}
       </ul>
     </nav >

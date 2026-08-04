@@ -27,7 +27,7 @@ export default async (req, res, next) => {
 
   const originalJson = res.json.bind(res);
   res.json = async (body) => {
-    if (res.statusCode === 401) {
+    if (res.statusCode >= 400) {
       try {
         const userResult = await pool.query(
           'SELECT id, locked, failed_attempts FROM users WHERE email = $1',
@@ -53,7 +53,7 @@ export default async (req, res, next) => {
       } catch (error) {
         // Ignora erro
       }
-    } else if (res.statusCode === 200 && body.token) {
+    } else if (res.statusCode < 400) {
       try {
         await pool.query(
           'UPDATE users SET failed_attempts = 0 WHERE email = $1',

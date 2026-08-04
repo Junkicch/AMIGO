@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { sanitize } from '../utils/sanitize'
 import './Admin.css'
 
 function Admin() {
@@ -65,22 +66,42 @@ function Admin() {
       let headers = { 'Authorization': `Bearer ${token}` }
 
       if (activeTab === 'register') {
+        const password = formData.password
+        if (!password || password.length < 8) {
+          setError('A senha deve ter pelo menos 8 caracteres')
+          return
+        }
+        if (!/[A-Z]/.test(password)) {
+          setError('A senha deve ter pelo menos 1 letra maiúscula')
+          return
+        }
+        if (!/[0-9]/.test(password)) {
+          setError('A senha deve ter pelo menos 1 número')
+          return
+        }
+        if (!/[^a-zA-Z0-9]/.test(password)) {
+          setError('A senha deve ter pelo menos 1 símbolo')
+          return
+        }
+
         url = 'http://localhost:3001/api/admin/register'
-        body = JSON.stringify({ name: formData.name, email: formData.email, password: formData.password })
+        body = JSON.stringify({ name: sanitize(formData.name), email: sanitize(formData.email), password })
         headers['Content-Type'] = 'application/json'
       } else if (activeTab === 'indicados') {
         if (editingId) {
+          if (!formData.imageFile) {
+            setError('Selecione uma imagem para atualizar')
+            return
+          }
           url = `http://localhost:3001/api/admin/indicados/${editingId}`
           method = 'PUT'
           body = new FormData()
-          if (formData.imageFile) {
-            body.append('image', formData.imageFile)
-          }
+          body.append('image', formData.imageFile)
         } else {
           url = 'http://localhost:3001/api/indicados'
           body = JSON.stringify({ 
-            name: formData.name, 
-            category: formData.category, 
+            name: sanitize(formData.name), 
+            category: sanitize(formData.category), 
             place: formData.place, 
             points: formData.points,
             user_id: user.id
@@ -94,9 +115,9 @@ function Admin() {
       } else if (activeTab === 'recomendacoes') {
         url = 'http://localhost:3001/api/admin/recomendacoes'
         body = new FormData()
-        body.append('name', formData.name)
-        body.append('author', formData.author)
-        body.append('month', formData.month)
+        body.append('name', sanitize(formData.name))
+        body.append('author', sanitize(formData.author))
+        body.append('month', sanitize(formData.month))
         if (formData.imageFile) {
           body.append('image', formData.imageFile)
         }
@@ -130,7 +151,9 @@ function Admin() {
   }
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value })
+    const { name, value } = e.target
+    const numericFields = ['year', 'indicado_id', 'place', 'points']
+    setFormData({ ...formData, [name]: numericFields.includes(name) ? parseInt(value, 10) || '' : value })
   }
 
   const handleFileChange = (e) => {

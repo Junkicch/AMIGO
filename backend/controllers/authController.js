@@ -2,8 +2,9 @@ import pool from '../config/db.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import transporter from '../emailService.js';
+import transporter from '../services/emailService.js';
 import xss from 'xss';
+import { log } from '../services/auditService.js';
 
 export const login = async (req, res) => {
   try {
@@ -22,6 +23,7 @@ export const login = async (req, res) => {
     const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
 
     if (result.rows.length === 0) {
+      await log(null, 'LOGIN_FAILED', { email, reason: 'user_not_found' }, req);
       return res.status(401).json({ error: 'Credenciais inválidas' });
     }
 
@@ -29,6 +31,7 @@ export const login = async (req, res) => {
     const validPassword = await bcrypt.compare(password, user.password);
 
     if (!validPassword) {
+      await log(null, 'LOGIN_FAILED', { email, reason: 'password_invalid' }, req);
       return res.status(401).json({ error: 'Credenciais inválidas' });
     }
 
@@ -42,7 +45,6 @@ export const login = async (req, res) => {
 export const register = async (req, res) => {
   try {
     let { name, email, password } = req.body;
-    const hashedPassword = await bcrypt.hash(password, 10);
 
     name = xss(name?.trim().toLowerCase());
     const nameRegex = /^[a-zA-ZÀ-ÿ\s]{2,50}$/;
@@ -76,10 +78,14 @@ export const register = async (req, res) => {
       return res.status(400).json({ error: 'A senha deve ter pelo menos 1 símbolo' });
     }
 
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     const result = await pool.query(
       'INSERT INTO users (name, email, password, admin) VALUES ($1, $2, $3, false) RETURNING id, name, email',
       [name, email, hashedPassword]
     );
+
+    await log(null, 'USER_REGISTERED', { name, email }, req);
 
     res.status(201).json({ message: 'Usuário registrado com sucesso', user: result.rows[0] });
   } catch (error) {
@@ -104,6 +110,8 @@ export const requestPasswordReset = async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Email não encontrado' });
     }
+
+    await log(result.rows[0]?.id, 'PASSWORD_RESET_REQUESTED', { email }, req);
 
     const resetToken = crypto.randomBytes(32).toString('hex');
     const resetTokenExpiry = new Date(Date.now() + 3600000); // 1 hora
@@ -186,6 +194,8 @@ export const resetPassword = async (req, res) => {
       return res.status(400).json({ error: 'Token inválido ou expirado' });
     }
 
+    await log(result.rows[0].id, 'PASSWORD_RESET_COMPLETED', { email: result.rows[0].email }, req);
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     await pool.query(
@@ -201,7 +211,7 @@ export const resetPassword = async (req, res) => {
 
 export const indicados = async (req, res) => {
   try {
-    let { name, category, place, points, user_id } = req.body;
+    let { name, category, place, points } = req.body;
 
     name = xss(name?.trim().toLowerCase());
     const nameRegex = /^[a-zA-ZÀ-ÿ\s]{2,50}$/;
@@ -225,7 +235,7 @@ export const indicados = async (req, res) => {
 
     const result = await pool.query(
       'INSERT INTO indicados (name, category, place, points, user_id, image) VALUES ($1, $2, $3, $4, $5, NULL) RETURNING name, place',
-      [name, category, place, points, user_id]
+      [name, category, place, points, req.userId]
     );
     res.status(201).json({ message: 'Indicado registrado' });
   } catch (error) {
@@ -249,22 +259,6 @@ export const update = async (req, res) => {
       return res.status(400).json({ error: 'Email inválido' });
     }
 
-    if (!password || password.length < 8) {
-      return res.status(400).json({ error: 'A senha deve ter pelo menos 8 caracteres' });
-    }
-
-    if (!/[A-Z]/.test(password)) {
-      return res.status(400).json({ error: 'A senha deve ter pelo menos 1 letra maiúscula' });
-    }
-
-    if (!/[0-9]/.test(password)) {
-      return res.status(400).json({ error: 'A senha deve ter pelo menos 1 número' });
-    }
-
-    if (!/[^a-zA-Z0-9]/.test(password)) {
-      return res.status(400).json({ error: 'A senha deve ter pelo menos 1 símbolo' });
-    }
-
     if (!currentPassword) {
       return res.status(400).json({ error: 'Senha atual é obrigatória' });
     }
@@ -279,12 +273,36 @@ export const update = async (req, res) => {
       return res.status(400).json({ error: 'Senha atual incorreta' });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    if (password) {
+      if (password.length < 8) {
+        return res.status(400).json({ error: 'A senha deve ter pelo menos 8 caracteres' });
+      }
 
-    await pool.query(
-      'UPDATE users SET name = $1, email = $2, password = $3 WHERE id = $4',
-      [name, email, hashedPassword, req.userId]
-    );
+      if (!/[A-Z]/.test(password)) {
+        return res.status(400).json({ error: 'A senha deve ter pelo menos 1 letra maiúscula' });
+      }
+
+      if (!/[0-9]/.test(password)) {
+        return res.status(400).json({ error: 'A senha deve ter pelo menos 1 número' });
+      }
+
+      if (!/[^a-zA-Z0-9]/.test(password)) {
+        return res.status(400).json({ error: 'A senha deve ter pelo menos 1 símbolo' });
+      }
+
+      const hashedPassword = await bcrypt.hash(password, 10);
+      await pool.query(
+        'UPDATE users SET name = $1, email = $2, password = $3 WHERE id = $4',
+        [name, email, hashedPassword, req.userId]
+      );
+    } else {
+      await pool.query(
+        'UPDATE users SET name = $1, email = $2 WHERE id = $3',
+        [name, email, req.userId]
+      );
+    }
+
+    await log(req.userId, 'PROFILE_UPDATED', { name, email }, req);
 
     res.json({ message: 'Perfil atualizado com sucesso' });
   } catch (error) {
@@ -297,6 +315,11 @@ export const deleteUsers = async (req, res) => {
   try {
     const { id } = req.body;
 
+    if (!id || !Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
+
+    await log(req.userId, 'USER_DELETED', { deletedUserId: id }, req);
     await pool.query('DELETE FROM users WHERE id = $1', [id]);
 
     res.json({ message: 'Perfil excluído com sucesso' });
@@ -307,7 +330,13 @@ export const deleteUsers = async (req, res) => {
 
 export const vencedores = async (req, res) => {
   try {
-    const { year, indicado_id } = req.body;
+    let { category, year, indicado_id } = req.body;
+
+    category = xss(category?.trim().toLowerCase());
+    const categoryRegex = /^[a-zA-ZÀ-ÿ\s]{2,50}$/;
+    if (!category || !categoryRegex.test(category)) {
+      return res.status(400).json({ error: 'Categoria inválida' });
+    }
 
     if (!Number.isInteger(year) || year < 1900 || year > 2100) {
       return res.status(400).json({ error: 'Ano inválido' });
@@ -318,8 +347,8 @@ export const vencedores = async (req, res) => {
     }
 
     const result = await pool.query(
-      'INSERT INTO vencedores (year, indicado_id) VALUES ($1, $2) RETURNING id, year',
-      [year, indicado_id]
+      'INSERT INTO vencedores (category, year, indicado_id) VALUES ($1, $2, $3) RETURNING id, year',
+      [category, year, indicado_id]
     );
     res.status(201).json({ message: 'Vencedor registrado' });
   } catch (error) {
@@ -382,10 +411,6 @@ export const list_vencedores = async (req, res) => {
 export const user_list_indicados = async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM indicados WHERE user_id = $1', [req.userId]);
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Sem indicados' });
-    }
-
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: 'Erro no servidor' });

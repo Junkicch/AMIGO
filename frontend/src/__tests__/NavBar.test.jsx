@@ -12,7 +12,7 @@ test('NavBar - renderiza links corretos', () => {
   expect(screen.getByText('Sobre')).toBeDefined();
   expect(screen.getByText('Vencedores')).toBeDefined();
   expect(screen.getByText('Recomendações')).toBeDefined();
-  expect(screen.getByText('Login')).toBeDefined();
+  expect(screen.queryByText('Login')).toBeNull();
 });
 
 test('NavBar - filtra link da página atual', () => {
@@ -21,9 +21,9 @@ test('NavBar - filtra link da página atual', () => {
   expect(screen.getByText('Home')).toBeDefined();
 });
 
-test('NavBar - mostra Login quando não logado', () => {
+test('NavBar - não mostra Login quando não logado', () => {
   render(<NavBar page="home" />);
-  expect(screen.getByText('Login')).toBeDefined();
+  expect(screen.queryByText('Login')).toBeNull();
   expect(screen.queryByText('Admin')).toBeNull();
 });
 

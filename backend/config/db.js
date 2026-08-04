@@ -8,4 +8,8 @@ const pool = new pg.Pool({
   database: process.env.DB_NAME,
 });
 
+pool.on('error', (err) => {
+  console.error('Erro inesperado no pool de conexão:', err.message);
+});
+
 export default pool;
