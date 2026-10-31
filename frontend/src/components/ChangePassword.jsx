@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { API_BASE_URL } from '../utils/api'
 import './Auth.css'
 
 function ChangePassword() {
@@ -19,7 +20,7 @@ function ChangePassword() {
       const resetToken = tokenMatch[1]
       setToken(resetToken)
       
-      fetch(`http://localhost:3001/api/verify-reset-token/${resetToken}`)
+      fetch(`${API_BASE_URL}/api/verify-reset-token/${resetToken}`)
         .then(res => res.json())
         .then(data => {
           if (data.valid) {
@@ -69,7 +70,7 @@ function ChangePassword() {
     setLoading(true)
 
     try {
-      const response = await fetch('http://localhost:3001/api/reset-password', {
+      const response = await fetch(`${API_BASE_URL}/api/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, password })

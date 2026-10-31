@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import NavBar from './NavBar'
 import Footer from './Footer'
+import { API_BASE_URL } from '../utils/api'
 import './Vencedores.css'
 
 function Vencedores() {
@@ -8,7 +9,7 @@ function Vencedores() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch('http://localhost:3001/api/list_vencedores')
+    fetch(`${API_BASE_URL}/api/list_vencedores`)
       .then(res => res.json())
       .then(data => {
         setVencedores(Array.isArray(data) ? data : [])

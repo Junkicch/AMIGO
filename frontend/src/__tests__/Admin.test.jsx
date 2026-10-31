@@ -19,6 +19,12 @@ function getInput(name) {
 function renderAsAdmin() {
   localStorage.setItem('user', JSON.stringify(adminUser));
   localStorage.setItem('token', 'fake-token');
+  globalThis.fetch.mockImplementation((url) => {
+    if (String(url).includes('/api/me')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(adminUser) });
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+  });
   render(<Admin />);
 }
 
@@ -29,6 +35,7 @@ test("Admin - redireciona para #login se não logado", () => {
 
 test("Admin - redireciona para #user se não for admin", () => {
   localStorage.setItem('user', JSON.stringify({ name: 'User', admin: false }));
+  localStorage.setItem('token', 'fake-token');
   render(<Admin />);
   expect(window.location.href).toBe('#user');
 });
@@ -69,6 +76,7 @@ test("Admin - troca para aba Vencedores", () => {
   fireEvent.click(screen.getByText('Vencedores'));
   expect(screen.getByText('Adicionar Vencedor')).toBeDefined();
   expect(getInput('year')).toBeDefined();
+  expect(getInput('category')).toBeDefined();
   expect(getInput('indicado_id')).toBeDefined();
 });
 
@@ -103,7 +111,7 @@ test("Admin - submit registro com erro", async () => {
   });
   fireEvent.change(getInput('name'), { target: { value: 'User' } });
   fireEvent.change(getInput('email'), { target: { value: 'exist@test.com' } });
-  fireEvent.change(getInput('password'), { target: { value: '123' } });
+  fireEvent.change(getInput('password'), { target: { value: 'Senha@123' } });
   fireEvent.click(screen.getByText('Registrar'));
   await waitFor(() => {
     expect(screen.getByText('Email já existe')).toBeDefined();
@@ -197,6 +205,7 @@ test("Admin - submit vencedor com sucesso", async () => {
     json: () => Promise.resolve({ message: 'Vencedor adicionado' })
   });
   fireEvent.click(screen.getByText('Vencedores'));
+  fireEvent.change(getInput('category'), { target: { value: 'filme' } });
   fireEvent.change(getInput('year'), { target: { value: '2026' } });
   fireEvent.change(getInput('indicado_id'), { target: { value: '1' } });
   fireEvent.click(screen.getByText('Adicionar'));
@@ -255,7 +264,7 @@ test("Admin - mostra imagem do indicado se tiver", async () => {
 });
 
 test("Admin - indicados com erro no fetch", async () => {
-  const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
   renderAsAdmin();
   globalThis.fetch.mockRejectedValue(new Error('Network error'));
   fireEvent.click(screen.getByText('Indicados'));
@@ -263,4 +272,115 @@ test("Admin - indicados com erro no fetch", async () => {
     expect(consoleSpy).toHaveBeenCalled();
   });
   consoleSpy.mockRestore();
+});
+
+test("Admin - redireciona para #login se token inválido (401 no /me)", async () => {
+  localStorage.setItem('user', JSON.stringify(adminUser));
+  localStorage.setItem('token', 'expired-token');
+  globalThis.fetch.mockResolvedValue({ ok: false, status: 401, json: () => Promise.resolve({ error: 'Token inválido' }) });
+  render(<Admin />);
+  await waitFor(() => {
+    expect(window.location.href).toBe('#login');
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+});
+
+test("Admin - redireciona para #user se backend diz que não é admin", async () => {
+  localStorage.setItem('user', JSON.stringify(adminUser));
+  localStorage.setItem('token', 'fake-token');
+  globalThis.fetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ id: 1, name: 'Admin', admin: false }) });
+  render(<Admin />);
+  await waitFor(() => {
+    expect(window.location.href).toBe('#user');
+  });
+});
+
+test("Admin - aba Usuários lista usuários via list_users", async () => {
+  renderAsAdmin();
+  globalThis.fetch.mockResolvedValue({
+    ok: true,
+    json: () => Promise.resolve([
+      { id: 2, name: 'João', email: 'joao@amigo.com' },
+      { id: 3, name: 'Maria', email: 'maria@amigo.com' },
+    ])
+  });
+  fireEvent.click(screen.getByText('Usuários'));
+  await waitFor(() => {
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3001/api/admin/list_users',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }) })
+    );
+    expect(screen.getByText('João')).toBeDefined();
+    expect(screen.getByText('joao@amigo.com')).toBeDefined();
+    expect(screen.getByText('Maria')).toBeDefined();
+    expect(screen.getByText('maria@amigo.com')).toBeDefined();
+  });
+});
+
+test("Admin - aba Usuários mostra mensagem quando vazio", async () => {
+  renderAsAdmin();
+  globalThis.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve([]) });
+  fireEvent.click(screen.getByText('Usuários'));
+  await waitFor(() => {
+    expect(screen.getByText('Nenhum usuário encontrado.')).toBeDefined();
+  });
+});
+
+test("Admin - remover usuário chama deleteUsers e atualiza a lista", async () => {
+  renderAsAdmin();
+  window.confirm = vi.fn(() => true);
+  globalThis.fetch
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([{ id: 2, name: 'João', email: 'joao@amigo.com' }]) })
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ message: 'Perfil excluído com sucesso' }) })
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) });
+  fireEvent.click(screen.getByText('Usuários'));
+  expect(await screen.findByText('João')).toBeDefined();
+
+  fireEvent.click(screen.getByText('Remover'));
+
+  await waitFor(() => {
+    expect(window.confirm).toHaveBeenCalledWith('Remover o usuário João?');
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3001/api/admin/deleteUsers',
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }),
+        body: JSON.stringify({ id: 2 }),
+      })
+    );
+    expect(screen.getByText('Usuário removido com sucesso')).toBeDefined();
+    expect(screen.getByText('Nenhum usuário encontrado.')).toBeDefined();
+  });
+});
+
+test("Admin - cancelar confirmação não remove o usuário", async () => {
+  renderAsAdmin();
+  window.confirm = vi.fn(() => false);
+  globalThis.fetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([{ id: 2, name: 'João', email: 'joao@amigo.com' }]) });
+  fireEvent.click(screen.getByText('Usuários'));
+  expect(await screen.findByText('João')).toBeDefined();
+
+  fireEvent.click(screen.getByText('Remover'));
+
+  await waitFor(() => {
+    expect(window.confirm).toHaveBeenCalled();
+  });
+  expect(globalThis.fetch.mock.calls.some((c) => c[1]?.method === 'DELETE')).toBe(false);
+  expect(screen.getByText('João')).toBeDefined();
+});
+
+test("Admin - erro da API ao remover usuário", async () => {
+  renderAsAdmin();
+  window.confirm = vi.fn(() => true);
+  globalThis.fetch
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([{ id: 2, name: 'João', email: 'joao@amigo.com' }]) })
+    .mockResolvedValueOnce({ ok: false, json: () => Promise.resolve({ error: 'Erro ao excluir' }) });
+  fireEvent.click(screen.getByText('Usuários'));
+  expect(await screen.findByText('João')).toBeDefined();
+
+  fireEvent.click(screen.getByText('Remover'));
+
+  expect(await screen.findByText('Erro ao excluir')).toBeDefined();
+  expect(screen.getByText('João')).toBeDefined();
 });

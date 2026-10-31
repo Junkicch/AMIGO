@@ -9,7 +9,12 @@ const links = [
 
 function getUser() {
   const userData = localStorage.getItem('user')
-  return userData ? JSON.parse(userData) : null
+  if (!userData) return null
+  try {
+    return JSON.parse(userData)
+  } catch {
+    return null
+  }
 }
 
 function NavBar({ page }) {

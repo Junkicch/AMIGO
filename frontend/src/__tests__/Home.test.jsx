@@ -1,5 +1,5 @@
 import { test, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import Home from '../components/Home.jsx';
 
 beforeEach(() => {
@@ -7,10 +7,11 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-test("Home - renderiza components", () => {
+test("Home - renderiza components", async () => {
+  globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve([]) });
   render(<Home />);
   expect(screen.getByText('AMIGO')).toBeDefined();
-  expect(screen.getByText('Slide 1')).toBeDefined();
+  expect(await screen.findByText('Nenhuma recomendação ainda')).toBeDefined();
   const year = new Date().getFullYear();
   expect(screen.getByText(new RegExp(`${year} AMIGO\\. Todos os direitos reservados\\.`))).toBeDefined();
 })

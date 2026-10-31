@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { sanitize } from '../utils/sanitize'
+import { API_BASE_URL } from '../utils/api'
+import { getStoredUser, verifySession } from '../utils/session'
 import './Admin.css'
 
 function Admin() {
@@ -9,32 +11,49 @@ function Admin() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [indicados, setIndicados] = useState([])
+  const [users, setUsers] = useState([])
   const [editingId, setEditingId] = useState(null)
 
   useEffect(() => {
-    const userData = localStorage.getItem('user')
-    if (userData) {
-      const parsed = JSON.parse(userData)
-      if (!parsed.admin) {
+    const stored = getStoredUser()
+    if (!localStorage.getItem('token') || !stored) {
+      window.location.href = '#login'
+      return
+    }
+    if (!stored.admin) {
+      window.location.href = '#user'
+      return
+    }
+    setUser(stored)
+
+    // Confere a sessão com o backend: localStorage é forjável,
+    // então o servidor é quem confirma admin e validade do token.
+    verifySession().then((result) => {
+      if (result.reason === 'network') return
+      if (!result.ok) {
+        window.location.href = '#login'
+        return
+      }
+      if (!result.user.admin) {
         window.location.href = '#user'
         return
       }
-      setUser(parsed)
-    } else {
-      window.location.href = '#login'
-    }
+      setUser(result.user)
+    })
   }, [])
 
   useEffect(() => {
     if (activeTab === 'indicados') {
       fetchIndicados()
+    } else if (activeTab === 'users') {
+      fetchUsers()
     }
   }, [activeTab])
 
   const fetchIndicados = async () => {
     const token = localStorage.getItem('token')
     try {
-      const response = await fetch('http://localhost:3001/api/admin/all_indicados', {
+      const response = await fetch(`${API_BASE_URL}/api/admin/all_indicados`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       if (response.ok) {
@@ -43,6 +62,48 @@ function Admin() {
       }
     } catch (err) {
       console.error('Erro ao buscar indicados:', err)
+    }
+  }
+
+  const fetchUsers = async () => {
+    const token = localStorage.getItem('token')
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/list_users`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (response.ok) {
+        const data = await response.json()
+        setUsers(Array.isArray(data) ? data : [])
+      }
+    } catch (err) {
+      console.error('Erro ao buscar usuários:', err)
+    }
+  }
+
+  const handleDeleteUser = async (u) => {
+    if (!window.confirm(`Remover o usuário ${u.name}?`)) return
+
+    const token = localStorage.getItem('token')
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/deleteUsers`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ id: u.id })
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Erro ao remover usuário')
+      }
+
+      setMessage('Usuário removido com sucesso')
+      fetchUsers()
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -84,7 +145,7 @@ function Admin() {
           return
         }
 
-        url = 'http://localhost:3001/api/admin/register'
+        url = `${API_BASE_URL}/api/admin/register`
         body = JSON.stringify({ name: sanitize(formData.name), email: sanitize(formData.email), password })
         headers['Content-Type'] = 'application/json'
       } else if (activeTab === 'indicados') {
@@ -93,27 +154,27 @@ function Admin() {
             setError('Selecione uma imagem para atualizar')
             return
           }
-          url = `http://localhost:3001/api/admin/indicados/${editingId}`
+          url = `${API_BASE_URL}/api/admin/indicados/${editingId}`
           method = 'PUT'
           body = new FormData()
           body.append('image', formData.imageFile)
         } else {
-          url = 'http://localhost:3001/api/indicados'
-          body = JSON.stringify({ 
-            name: sanitize(formData.name), 
-            category: sanitize(formData.category), 
-            place: formData.place, 
+          url = `${API_BASE_URL}/api/indicados`
+          body = JSON.stringify({
+            name: sanitize(formData.name),
+            category: sanitize(formData.category),
+            place: formData.place,
             points: formData.points,
             user_id: user.id
           })
           headers['Content-Type'] = 'application/json'
         }
       } else if (activeTab === 'vencedores') {
-        url = 'http://localhost:3001/api/admin/vencedores'
-        body = JSON.stringify({ year: formData.year, indicado_id: formData.indicado_id })
+        url = `${API_BASE_URL}/api/admin/vencedores`
+        body = JSON.stringify({ category: sanitize(formData.category), year: formData.year, indicado_id: formData.indicado_id })
         headers['Content-Type'] = 'application/json'
       } else if (activeTab === 'recomendacoes') {
-        url = 'http://localhost:3001/api/admin/recomendacoes'
+        url = `${API_BASE_URL}/api/admin/recomendacoes`
         body = new FormData()
         body.append('name', sanitize(formData.name))
         body.append('author', sanitize(formData.author))
@@ -134,7 +195,7 @@ function Admin() {
       setMessage(data.message || 'Operação realizada com sucesso')
       setFormData({})
       setEditingId(null)
-      
+
       if (activeTab === 'indicados') {
         fetchIndicados()
       }
@@ -159,9 +220,21 @@ function Admin() {
   const handleFileChange = (e) => {
     const file = e.target.files[0]
     if (file) {
+      const oldPreview = formData.imagePreview
+      if (oldPreview && oldPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(oldPreview)
+      }
       setFormData({ ...formData, imageFile: file, imagePreview: URL.createObjectURL(file) })
     }
   }
+
+  useEffect(() => {
+    return () => {
+      if (formData.imagePreview && formData.imagePreview.startsWith('blob:')) {
+        URL.revokeObjectURL(formData.imagePreview)
+      }
+    }
+  }, [formData.imagePreview])
 
   if (!user) return null
 
@@ -176,25 +249,31 @@ function Admin() {
       </header>
 
       <div className="admin-tabs">
-        <button 
+        <button
           className={`tab-btn ${activeTab === 'register' ? 'active' : ''}`}
           onClick={() => { setActiveTab('register'); setEditingId(null); setFormData({}) }}
         >
           Registrar Usuário
         </button>
-        <button 
+        <button
+          className={`tab-btn ${activeTab === 'users' ? 'active' : ''}`}
+          onClick={() => { setActiveTab('users'); setEditingId(null); setFormData({}) }}
+        >
+          Usuários
+        </button>
+        <button
           className={`tab-btn ${activeTab === 'indicados' ? 'active' : ''}`}
           onClick={() => { setActiveTab('indicados'); setEditingId(null); setFormData({}) }}
         >
           Indicados
         </button>
-        <button 
+        <button
           className={`tab-btn ${activeTab === 'vencedores' ? 'active' : ''}`}
           onClick={() => { setActiveTab('vencedores'); setEditingId(null); setFormData({}) }}
         >
           Vencedores
         </button>
-        <button 
+        <button
           className={`tab-btn ${activeTab === 'recomendacoes' ? 'active' : ''}`}
           onClick={() => { setActiveTab('recomendacoes'); setEditingId(null); setFormData({}) }}
         >
@@ -223,6 +302,29 @@ function Admin() {
             </div>
             <button type="submit" className="submit-btn">Registrar</button>
           </form>
+        )}
+
+        {activeTab === 'users' && (
+          <div className="users-admin-list">
+            <h2>Usuários Registrados</h2>
+            {users.length === 0 ? (
+              <p className="empty-message">Nenhum usuário encontrado.</p>
+            ) : (
+              <div className="users-grid">
+                {users.map((u) => (
+                  <div key={u.id} className="user-admin-card">
+                    <div className="user-admin-info">
+                      <h3>{u.name}</h3>
+                      <p>{u.email}</p>
+                    </div>
+                    <button type="button" className="delete-btn" onClick={() => handleDeleteUser(u)}>
+                      Remover
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {activeTab === 'indicados' && (
@@ -274,6 +376,10 @@ function Admin() {
         {activeTab === 'vencedores' && (
           <form onSubmit={handleSubmit} className="admin-form">
             <h2>Adicionar Vencedor</h2>
+            <div className="form-field">
+              <label>Categoria</label>
+              <input type="text" name="category" value={formData.category || ''} onChange={handleChange} required />
+            </div>
             <div className="form-field">
               <label>Ano</label>
               <input type="number" name="year" value={formData.year || ''} onChange={handleChange} required />

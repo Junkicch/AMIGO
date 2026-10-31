@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { sanitize } from '../utils/sanitize'
+import { API_BASE_URL } from '../utils/api'
+import { getStoredUser, verifySession } from '../utils/session'
 import './User.css'
 
 function User() {
@@ -12,27 +14,41 @@ function User() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    const userData = localStorage.getItem('user')
-    if (userData) {
-      const parsed = JSON.parse(userData)
-      if (parsed.admin) {
+    const stored = getStoredUser()
+    if (!localStorage.getItem('token') || !stored) {
+      window.location.href = '#login'
+      return
+    }
+    if (stored.admin) {
+      window.location.href = '#admin'
+      return
+    }
+    setUser(stored)
+    fetchIndicados()
+
+    // Confere a sessão com o backend: localStorage é forjável,
+    // então o servidor é quem confirma o usuário e validade do token.
+    verifySession().then((result) => {
+      if (result.reason === 'network') return
+      if (!result.ok) {
+        window.location.href = '#login'
+        return
+      }
+      if (result.user.admin) {
         window.location.href = '#admin'
         return
       }
-      setUser(parsed)
-      fetchIndicados()
-    } else {
-      window.location.href = '#login'
-    }
+      setUser(result.user)
+    })
   }, [])
 
   const fetchIndicados = async () => {
     const token = localStorage.getItem('token')
     try {
-      const response = await fetch('http://localhost:3001/api/user_list_indicados', {
+      const response = await fetch(`${API_BASE_URL}/api/user_list_indicados`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (response.ok) {
         const data = await response.json()
         setIndicados(data)
@@ -49,11 +65,16 @@ function User() {
     setMessage('')
     setError('')
 
+    if (!Number.isInteger(formData.place) || formData.place < 1 || formData.place > 5) {
+      setError('Selecione a posição de 1 a 5')
+      return
+    }
+
     const token = localStorage.getItem('token')
     try {
-      const response = await fetch('http://localhost:3001/api/indicados', {
+      const response = await fetch(`${API_BASE_URL}/api/indicados`, {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
@@ -61,7 +82,7 @@ function User() {
           name: sanitize(formData.name),
           category: sanitize(formData.category),
           place: formData.place,
-          points: formData.points,
+          points: 6 - formData.place,
           user_id: user.id
         })
       })
@@ -127,11 +148,23 @@ function User() {
               </div>
               <div className="form-field">
                 <label>Posição</label>
-                <input type="number" name="place" value={formData.place || ''} onChange={handleChange} required />
-              </div>
-              <div className="form-field">
-                <label>Pontos</label>
-                <input type="number" name="points" value={formData.points || ''} onChange={handleChange} required />
+                <div className="place-options">
+                  {[1, 2, 3, 4, 5].map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`place-option ${formData.place === p ? 'selected' : ''}`}
+                      onClick={() => setFormData({ ...formData, place: p })}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+                <p className="place-hint">
+                  {formData.place
+                    ? `${formData.place}º lugar = ${6 - formData.place} ${6 - formData.place === 1 ? 'ponto' : 'pontos'}`
+                    : '1º = 5 pontos · 5º = 1 ponto'}
+                </p>
               </div>
               <button type="submit" className="submit-btn">Adicionar Indicado</button>
             </form>

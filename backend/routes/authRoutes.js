@@ -7,6 +7,7 @@ import {
   list_users,
   list_vencedores,
   login,
+  me,
   recomendacoes,
   register,
   requestPasswordReset,
@@ -32,6 +33,7 @@ router.get('/list_recomendacoes', list_recomendacoes);
 router.get('/list_vencedores', list_vencedores);
 
 // Rotas autenticadas
+router.get('/me', authMiddleware, me);
 router.post('/indicados', authMiddleware, indicados);
 router.get('/user_list_indicados', authMiddleware, user_list_indicados);
 router.put('/update', authMiddleware, update);

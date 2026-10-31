@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { sanitize } from '../utils/sanitize'
+import { API_BASE_URL } from '../utils/api'
+import { getStoredUser, verifySession } from '../utils/session'
 import './Auth.css'
 
 function Register() {
@@ -12,19 +14,30 @@ function Register() {
   const [authorized, setAuthorized] = useState(false)
 
   useEffect(() => {
-    const userData = localStorage.getItem('user')
-    if (!userData) {
+    const stored = getStoredUser()
+    if (!localStorage.getItem('token') || !stored) {
       window.location.href = '#login'
       return
     }
-    
-    const user = JSON.parse(userData)
-    if (!user.admin) {
+    if (!stored.admin) {
       window.location.href = '#user'
       return
     }
-    
     setAuthorized(true)
+
+    // Confere a sessão com o backend: localStorage é forjável,
+    // então o servidor é quem confirma admin e validade do token.
+    verifySession().then((result) => {
+      if (result.reason === 'network') return
+      if (!result.ok) {
+        window.location.href = '#login'
+        return
+      }
+      if (!result.user.admin) {
+        window.location.href = '#user'
+        return
+      }
+    })
   }, [])
 
   const handleSubmit = async (e) => {
@@ -56,13 +69,13 @@ function Register() {
       return
     }
 
-    setLoading(true)
+    setLoading(true);
 
     try {
       const token = localStorage.getItem('token')
-      const response = await fetch('http://localhost:3001/api/admin/register', {
+      const response = await fetch(`${API_BASE_URL}/api/admin/register`, {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },

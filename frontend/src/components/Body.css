@@ -25,11 +25,26 @@
   min-width: 100vw;
   height: 100vh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.75rem;
   font-size: 1.5rem;
   background-color: #1a1a1a;
   user-select: none;
+  text-align: center;
+  padding: 0 2rem;
+}
+
+.slider-slide-title {
+  color: #fff;
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.slider-slide-sub {
+  color: #aaa;
+  font-size: 1.1rem;
 }
 
 .slider-btn {

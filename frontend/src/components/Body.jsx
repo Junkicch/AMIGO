@@ -1,11 +1,6 @@
 import { useState, useEffect } from 'react'
+import { API_BASE_URL } from '../utils/api'
 import './Body.css'
-
-const slides = [
-  { id: 1, content: 'Slide 1' },
-  { id: 2, content: 'Slide 2' },
-  { id: 3, content: 'Slide 3' },
-]
 
 function Body() {
   const [current, setCurrent] = useState(0)
@@ -13,16 +8,25 @@ function Body() {
   const [recomendacoes, setRecomendacoes] = useState([])
 
   useEffect(() => {
-    fetch('http://localhost:3001/api/list_vencedores')
+    fetch(`${API_BASE_URL}/api/list_vencedores`)
       .then(res => res.json())
       .then(data => setVencedores(Array.isArray(data) ? data : []))
       .catch(() => setVencedores([]))
 
-    fetch('http://localhost:3001/api/list_recomendacoes')
+    fetch(`${API_BASE_URL}/api/list_recomendacoes`)
       .then(res => res.json())
       .then(data => setRecomendacoes(Array.isArray(data) ? data : []))
       .catch(() => setRecomendacoes([]))
   }, [])
+
+  // Slide 1 = última recomendação adicionada, slide 2 = penúltima,
+  // slide 3 = antepenúltima (maior id = mais recente).
+  const slides = recomendacoes.length > 0
+    ? [...recomendacoes]
+        .sort((a, b) => (b.id ?? 0) - (a.id ?? 0))
+        .slice(0, 3)
+        .map(r => ({ id: r.id, name: r.name, author: r.author, month: r.month }))
+    : [{ id: 'empty', name: 'Nenhuma recomendação ainda' }]
 
   function prev() {
     setCurrent(c => (c === 0 ? slides.length - 1 : c - 1))
@@ -38,7 +42,12 @@ function Body() {
         <div className="slider-track" style={{ transform: `translateX(-${current * 100}%)` }}>
           {slides.map(slide => (
             <div key={slide.id} className="slider-slide">
-              {slide.content}
+              <span className="slider-slide-title">{slide.name}</span>
+              {slide.author && (
+                <span className="slider-slide-sub">
+                  {slide.author}{slide.month ? ` — ${slide.month}` : ''}
+                </span>
+              )}
             </div>
           ))}
         </div>

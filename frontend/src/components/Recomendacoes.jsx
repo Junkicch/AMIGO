@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import NavBar from './NavBar'
 import Footer from './Footer'
+import { API_BASE_URL } from '../utils/api'
 import './Recomendacoes.css'
 
 function Recomendacoes() {
@@ -8,7 +9,7 @@ function Recomendacoes() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch('http://localhost:3001/api/list_recomendacoes')
+    fetch(`${API_BASE_URL}/api/list_recomendacoes`)
       .then(res => res.json())
       .then(data => {
         setRecomendacoes(Array.isArray(data) ? data : [])

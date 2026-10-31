@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { sanitize } from '../utils/sanitize'
+import { API_BASE_URL } from '../utils/api'
 import './Auth.css'
 
 function ForgotPassword() {
@@ -15,7 +16,7 @@ function ForgotPassword() {
     setLoading(true)
 
     try {
-      const response = await fetch('http://localhost:3001/api/request-password-reset', {
+      const response = await fetch(`${API_BASE_URL}/api/request-password-reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: sanitize(email) })

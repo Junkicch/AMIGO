@@ -20,7 +20,7 @@ CREATE TABLE indicados (
   points INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
   image VARCHAR(500),
-  FOREIGN KEY (user_id) REFERENCES users(id)
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE vencedores (
@@ -28,12 +28,19 @@ CREATE TABLE vencedores (
   category VARCHAR(100) NOT NULL,
   year INTEGER NOT NULL,
   indicado_id INTEGER NOT NULL,
-  FOREIGN KEY (indicado_id) REFERENCES indicados(id)
+  FOREIGN KEY (indicado_id) REFERENCES indicados(id) ON DELETE CASCADE
 );
 
 CREATE OR REPLACE FUNCTION validar_senha()
 RETURNS TRIGGER AS $$
 BEGIN
+  -- O backend grava o hash bcrypt, não a senha em claro.
+  -- A validação de força da senha é feita no controller; aqui só
+  -- protege inserções diretas no banco com senha não-hasheada.
+  IF NEW.password ~ '^\$2[aby]\$' THEN
+    RETURN NEW;
+  END IF;
+
   IF LENGTH(NEW.password) < 8 THEN
     RAISE EXCEPTION 'Senha deve ter pelo menos 8 caracteres';
   END IF;

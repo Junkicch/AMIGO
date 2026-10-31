@@ -17,6 +17,7 @@ test("Register - redireciona para #login se não logado", () => {
 
 test("Register - redireciona para #user se não for admin", () => {
   localStorage.setItem('user', JSON.stringify({ name: 'User', admin: false }));
+  localStorage.setItem('token', 'fake-token');
   delete window.location;
   window.location = { href: '' };
   render(<Register />);
@@ -25,6 +26,7 @@ test("Register - redireciona para #user se não for admin", () => {
 
 test("Register - mostra formulário quando é admin", () => {
   localStorage.setItem('user', JSON.stringify({ name: 'Admin', admin: true }));
+  localStorage.setItem('token', 'fake-token');
   render(<Register />);
   expect(screen.getByText('Registrar Novo Usuário')).toBeDefined();
   expect(screen.getByLabelText('Nome')).toBeDefined();
@@ -35,6 +37,7 @@ test("Register - mostra formulário quando é admin", () => {
 
 test("Register - erro: senhas não coincidem", async () => {
   localStorage.setItem('user', JSON.stringify({ name: 'Admin', admin: true }));
+  localStorage.setItem('token', 'fake-token');
   render(<Register />);
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Teste' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'teste@test.com' } });
@@ -46,6 +49,7 @@ test("Register - erro: senhas não coincidem", async () => {
 
 test("Register - erro: senha com menos de 8 caracteres", async () => {
   localStorage.setItem('user', JSON.stringify({ name: 'Admin', admin: true }));
+  localStorage.setItem('token', 'fake-token');
   render(<Register />);
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Teste' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'teste@test.com' } });
@@ -57,6 +61,7 @@ test("Register - erro: senha com menos de 8 caracteres", async () => {
 
 test("Register - erro: senha sem maiúscula", async () => {
   localStorage.setItem('user', JSON.stringify({ name: 'Admin', admin: true }));
+  localStorage.setItem('token', 'fake-token');
   render(<Register />);
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Teste' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'teste@test.com' } });
@@ -68,6 +73,7 @@ test("Register - erro: senha sem maiúscula", async () => {
 
 test("Register - erro: senha sem número", async () => {
   localStorage.setItem('user', JSON.stringify({ name: 'Admin', admin: true }));
+  localStorage.setItem('token', 'fake-token');
   render(<Register />);
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Teste' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'teste@test.com' } });
@@ -79,6 +85,7 @@ test("Register - erro: senha sem número", async () => {
 
 test("Register - erro: senha sem símbolo", async () => {
   localStorage.setItem('user', JSON.stringify({ name: 'Admin', admin: true }));
+  localStorage.setItem('token', 'fake-token');
   render(<Register />);
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Teste' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'teste@test.com' } });
@@ -115,4 +122,30 @@ test("Register - erro na API", async () => {
   fireEvent.change(screen.getByLabelText('Confirmar Senha'), { target: { value: 'Senha@123' } });
   fireEvent.click(screen.getByText('Criar Conta'));
   expect(await screen.findByText('Email já cadastrado')).toBeDefined();
+});
+
+test("Register - redireciona para #login se token inválido (401 no /me)", async () => {
+  localStorage.setItem('user', JSON.stringify({ name: 'Admin', admin: true }));
+  localStorage.setItem('token', 'expired-token');
+  delete window.location;
+  window.location = { href: '' };
+  globalThis.fetch.mockResolvedValue({ ok: false, status: 401, json: () => Promise.resolve({ error: 'Token inválido' }) });
+  render(<Register />);
+  await waitFor(() => {
+    expect(window.location.href).toBe('#login');
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+});
+
+test("Register - redireciona para #user se backend diz que não é admin", async () => {
+  localStorage.setItem('user', JSON.stringify({ name: 'Admin', admin: true }));
+  localStorage.setItem('token', 'fake-token');
+  delete window.location;
+  window.location = { href: '' };
+  globalThis.fetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ id: 1, name: 'Admin', admin: false }) });
+  render(<Register />);
+  await waitFor(() => {
+    expect(window.location.href).toBe('#user');
+  });
 });

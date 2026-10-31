@@ -4,7 +4,7 @@ import auditRoutes from './auditRoutes.js';
 
 const router = Router();
 
-router.use('/auth', authRoutes);
+router.use('/', authRoutes);
 router.use('/admin', auditRoutes);
 
 router.get('/status', (req, res) => {

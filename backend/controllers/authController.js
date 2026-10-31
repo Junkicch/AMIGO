@@ -108,7 +108,9 @@ export const requestPasswordReset = async (req, res) => {
     const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Email não encontrado' });
+      // Responde 200 com a mesma mensagem de sucesso para não revelar
+      // se o email existe ou não (prevenção de user enumeration).
+      return res.json({ message: 'Link de redefinição de senha enviado por email' });
     }
 
     await log(result.rows[0]?.id, 'PASSWORD_RESET_REQUESTED', { email }, req);
@@ -121,20 +123,29 @@ export const requestPasswordReset = async (req, res) => {
       [resetToken, resetTokenExpiry, email]
     );
 
-    const resetLink = `http://localhost:5173/#reset-password?token=${resetToken}`;
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',')[0].trim();
+    const resetLink = `${frontendUrl}/#change-password?token=${resetToken}`;
 
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: email,
-      subject: 'Redefinição de senha - AMIGO',
-      html: `
-        <h1>Redefinição de senha</h1>
-        <p>Clique no link abaixo para redefinir sua senha:</p>
-        <a href="${resetLink}">${resetLink}</a>
-        <p>Se você não solicitou, ignore este email.</p>
-        <p>Link expira em 1 hora.</p>
-      `,
-    });
+    try {
+      await transporter.sendMail({
+        from: process.env.EMAIL_USER,
+        to: email,
+        subject: 'Redefinição de senha - AMIGO',
+        html: `
+          <h1>Redefinição de senha</h1>
+          <p>Clique no link abaixo para redefinir sua senha:</p>
+          <a href="${resetLink}">${resetLink}</a>
+          <p>Se você não solicitou, ignore este email.</p>
+          <p>Link expira em 1 hora.</p>
+        `,
+      });
+    } catch (emailError) {
+      console.error(`[email] Falha ao enviar para ${email}:`, emailError.message);
+      console.log(`[reset] Link de redefinição (fallback): ${resetLink}`);
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(500).json({ error: 'Erro ao enviar email' });
+      }
+    }
 
     res.json({ message: 'Link de redefinição de senha enviado por email' });
   } catch (error) {
@@ -204,6 +215,20 @@ export const resetPassword = async (req, res) => {
     );
 
     res.json({ message: 'Senha redefinida com sucesso' });
+  } catch (error) {
+    res.status(500).json({ error: 'Erro no servidor' });
+  }
+};
+
+export const me = async (req, res) => {
+  try {
+    const result = await pool.query('SELECT id, name, admin FROM users WHERE id = $1', [req.userId]);
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({ error: 'Usuário não encontrado' });
+    }
+
+    res.json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: 'Erro no servidor' });
   }

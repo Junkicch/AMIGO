@@ -21,6 +21,7 @@ jest.unstable_mockModule('xss', () => ({
 
 const pool = (await import('../config/db.js')).default;
 const bcrypt = (await import('bcrypt')).default;
+const transporter = (await import('../services/emailService.js')).default;
 const authController = await import('../controllers/authController.js');
 
 const mockRes = () => {
@@ -281,6 +282,33 @@ describe('../controllers/authController.js', () => {
     expect(res.status).toHaveBeenCalledWith(201);
     const insertedName = pool.query.mock.calls[0][1][0];
     expect(insertedName).not.toContain('<img');
+  });
+
+  it('requestPasswordReset - deve responder 200 mesmo com email inexistente (anti user-enumeration)', async () => {
+    pool.query.mockResolvedValue({ rows: [] });
+    const req = { body: { email: 'naoexiste@test.com' } };
+    const res = mockRes();
+    await authController.requestPasswordReset(req, res);
+    expect(res.status).not.toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Link de redefinição de senha enviado por email' });
+    expect(transporter.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('me - deve retornar dados do usuário do banco', async () => {
+    pool.query.mockResolvedValue({ rows: [{ id: 1, name: 'Teste', admin: false }] });
+    const req = { userId: 1 };
+    const res = mockRes();
+    await authController.me(req, res);
+    expect(pool.query).toHaveBeenCalledWith('SELECT id, name, admin FROM users WHERE id = $1', [1]);
+    expect(res.json).toHaveBeenCalledWith({ id: 1, name: 'Teste', admin: false });
+  });
+
+  it('me - deve retornar 401 se usuário não existir mais', async () => {
+    pool.query.mockResolvedValue({ rows: [] });
+    const req = { userId: 99 };
+    const res = mockRes();
+    await authController.me(req, res);
+    expect(res.status).toHaveBeenCalledWith(401);
   });
 
 });
