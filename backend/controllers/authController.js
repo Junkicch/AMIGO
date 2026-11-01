@@ -36,7 +36,7 @@ export const login = async (req, res) => {
     }
 
     const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '24h' });
-    res.json({ token, user: { id: user.id, name: user.name, admin: user.admin } });
+    res.json({ token, user: { id: user.id, name: user.name, email: user.email, admin: user.admin } });
   } catch (error) {
     res.status(500).json({ error: 'Erro no servidor' });
   }
@@ -222,7 +222,7 @@ export const resetPassword = async (req, res) => {
 
 export const me = async (req, res) => {
   try {
-    const result = await pool.query('SELECT id, name, admin FROM users WHERE id = $1', [req.userId]);
+    const result = await pool.query('SELECT id, name, email, admin FROM users WHERE id = $1', [req.userId]);
 
     if (result.rows.length === 0) {
       return res.status(401).json({ error: 'Usuário não encontrado' });
@@ -437,6 +437,28 @@ export const user_list_indicados = async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM indicados WHERE user_id = $1', [req.userId]);
     res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: 'Erro no servidor' });
+  }
+};
+
+export const delete_indicado = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const indicadoId = parseInt(id, 10);
+
+    if (!Number.isInteger(indicadoId) || indicadoId < 1) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
+
+    const result = await pool.query('DELETE FROM indicados WHERE id = $1 RETURNING id', [indicadoId]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Indicado não encontrado' });
+    }
+
+    await log(req.userId, 'INDICADO_DELETED', { deletedIndicadoId: indicadoId }, req);
+    res.json({ message: 'Indicado removido com sucesso' });
   } catch (error) {
     res.status(500).json({ error: 'Erro no servidor' });
   }

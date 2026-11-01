@@ -384,3 +384,151 @@ test("Admin - erro da API ao remover usuário", async () => {
   expect(await screen.findByText('Erro ao excluir')).toBeDefined();
   expect(screen.getByText('João')).toBeDefined();
 });
+
+test("Admin - aba Alterar Senha renderiza o formulário", () => {
+  renderAsAdmin();
+  fireEvent.click(screen.getByText('Alterar Senha'));
+  expect(document.getElementById('currentPassword')).toBeDefined();
+  expect(document.getElementById('newPassword')).toBeDefined();
+  expect(document.getElementById('confirmPassword')).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Salvar Nova Senha' })).toBeDefined();
+});
+
+test("Admin - formulário de indicado mostra botões 1-5 sem inputs manuais", async () => {
+  renderAsAdmin();
+  globalThis.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve([]) });
+  fireEvent.click(screen.getByText('Indicados'));
+  await waitFor(() => {
+    expect(screen.getByText('Todos os Indicados')).toBeDefined();
+  });
+
+  fireEvent.click(screen.getByText('+ Adicionar'));
+  expect(screen.getByRole('button', { name: 'Adicionar Indicado' })).toBeDefined();
+  expect(document.querySelector('input[name="place"]')).toBeNull();
+  expect(document.querySelector('input[name="points"]')).toBeNull();
+  [1, 2, 3, 4, 5].forEach((p) => {
+    expect(screen.getByRole('button', { name: String(p) })).toBeDefined();
+  });
+  expect(screen.getByText('1º = 5 pontos · 5º = 1 ponto')).toBeDefined();
+});
+
+test("Admin - selecionar posição mostra os pontos correspondentes", async () => {
+  renderAsAdmin();
+  globalThis.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve([]) });
+  fireEvent.click(screen.getByText('Indicados'));
+  await waitFor(() => {
+    expect(screen.getByText('Todos os Indicados')).toBeDefined();
+  });
+
+  fireEvent.click(screen.getByText('+ Adicionar'));
+  fireEvent.click(screen.getByRole('button', { name: '1' }));
+  expect(screen.getByText('1º lugar = 5 pontos')).toBeDefined();
+
+  fireEvent.click(screen.getByRole('button', { name: '5' }));
+  expect(screen.getByText('5º lugar = 1 ponto')).toBeDefined();
+});
+
+test("Admin - criar indicado calcula points = 6 - place", async () => {
+  renderAsAdmin();
+  globalThis.fetch
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ message: 'Indicado registrado' }) })
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) });
+  fireEvent.click(screen.getByText('Indicados'));
+  await waitFor(() => {
+    expect(screen.getByText('Todos os Indicados')).toBeDefined();
+  });
+
+  fireEvent.click(screen.getByText('+ Adicionar'));
+  fireEvent.change(getInput('name'), { target: { value: 'Filme X' } });
+  fireEvent.change(getInput('category'), { target: { value: 'Filme' } });
+  fireEvent.click(screen.getByRole('button', { name: '2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar Indicado' }));
+
+  await waitFor(() => {
+    expect(screen.getByText('Indicado registrado')).toBeDefined();
+  });
+  const post = globalThis.fetch.mock.calls.find((c) => c[1]?.method === 'POST');
+  expect(post[0]).toBe('http://localhost:3001/api/indicados');
+  expect(JSON.parse(post[1].body)).toEqual({
+    name: 'Filme X',
+    category: 'Filme',
+    place: 2,
+    points: 4,
+    user_id: 1,
+  });
+});
+
+test("Admin - criar indicado sem posição mostra erro e não chama a API", async () => {
+  renderAsAdmin();
+  globalThis.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve([]) });
+  fireEvent.click(screen.getByText('Indicados'));
+  await waitFor(() => {
+    expect(screen.getByText('Todos os Indicados')).toBeDefined();
+  });
+
+  fireEvent.click(screen.getByText('+ Adicionar'));
+  fireEvent.change(getInput('name'), { target: { value: 'Filme' } });
+  fireEvent.change(getInput('category'), { target: { value: 'Filme' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar Indicado' }));
+
+  expect(await screen.findByText('Selecione a posição de 1 a 5')).toBeDefined();
+  expect(globalThis.fetch.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(false);
+});
+
+test("Admin - remover indicado chama DELETE e atualiza a lista", async () => {
+  renderAsAdmin();
+  window.confirm = vi.fn(() => true);
+  globalThis.fetch
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([{ id: 1, name: 'Filme A', category: 'Filme', place: 1, points: 5, user_name: 'User1', image: null }]) })
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ message: 'Indicado removido com sucesso' }) })
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) });
+  fireEvent.click(screen.getByText('Indicados'));
+  expect(await screen.findByText('Filme A')).toBeDefined();
+
+  fireEvent.click(screen.getByText('Remover'));
+
+  await waitFor(() => {
+    expect(window.confirm).toHaveBeenCalledWith('Remover o indicado Filme A?');
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3001/api/admin/indicados/1',
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }),
+      })
+    );
+    expect(screen.getByText('Indicado removido com sucesso')).toBeDefined();
+    expect(screen.getByText('Nenhum indicado encontrado.')).toBeDefined();
+  });
+});
+
+test("Admin - cancelar confirmação não remove o indicado", async () => {
+  renderAsAdmin();
+  window.confirm = vi.fn(() => false);
+  globalThis.fetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([{ id: 1, name: 'Filme A', category: 'Filme', place: 1, points: 5, user_name: 'User1', image: null }]) });
+  fireEvent.click(screen.getByText('Indicados'));
+  expect(await screen.findByText('Filme A')).toBeDefined();
+
+  fireEvent.click(screen.getByText('Remover'));
+
+  await waitFor(() => {
+    expect(window.confirm).toHaveBeenCalled();
+  });
+  expect(globalThis.fetch.mock.calls.some((c) => c[1]?.method === 'DELETE')).toBe(false);
+  expect(screen.getByText('Filme A')).toBeDefined();
+});
+
+test("Admin - erro da API ao remover indicado", async () => {
+  renderAsAdmin();
+  window.confirm = vi.fn(() => true);
+  globalThis.fetch
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([{ id: 1, name: 'Filme A', category: 'Filme', place: 1, points: 5, user_name: 'User1', image: null }]) })
+    .mockResolvedValueOnce({ ok: false, json: () => Promise.resolve({ error: 'Indicado não encontrado' }) });
+  fireEvent.click(screen.getByText('Indicados'));
+  expect(await screen.findByText('Filme A')).toBeDefined();
+
+  fireEvent.click(screen.getByText('Remover'));
+
+  expect(await screen.findByText('Indicado não encontrado')).toBeDefined();
+  expect(screen.getByText('Filme A')).toBeDefined();
+});

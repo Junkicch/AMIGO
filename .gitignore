@@ -10,3 +10,4 @@ coverage/
 .cache
 uploads/
 AGENTS.md
+memplace.yaml

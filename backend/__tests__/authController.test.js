@@ -215,6 +215,32 @@ describe('../controllers/authController.js', () => {
     expect(res.json).toHaveBeenCalledWith({ error: 'Nenhum arquivo enviado' });
   });
 
+  it('delete_indicado - deve remover indicado e vencedores em cascata', async () => {
+    pool.query.mockResolvedValue({ rows: [{ id: 1 }] });
+    const req = { userId: 1, params: { id: '1' } };
+    const res = mockRes();
+    await authController.delete_indicado(req, res);
+    expect(pool.query).toHaveBeenCalledWith('DELETE FROM indicados WHERE id = $1 RETURNING id', [1]);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Indicado removido com sucesso' });
+  });
+
+  it('delete_indicado - deve retornar 404 se não encontrado', async () => {
+    pool.query.mockResolvedValue({ rows: [] });
+    const req = { userId: 1, params: { id: '99' } };
+    const res = mockRes();
+    await authController.delete_indicado(req, res);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Indicado não encontrado' });
+  });
+
+  it('delete_indicado - deve retornar 400 com id inválido', async () => {
+    const req = { userId: 1, params: { id: 'abc' } };
+    const res = mockRes();
+    await authController.delete_indicado(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: 'ID inválido' });
+  });
+
   it('vencedores - deve retornar 400 com year 1899', async () => {
     const req = { body: { category: 'filme', year: 1899, indicado_id: 1 } };
     const res = mockRes();
@@ -295,12 +321,12 @@ describe('../controllers/authController.js', () => {
   });
 
   it('me - deve retornar dados do usuário do banco', async () => {
-    pool.query.mockResolvedValue({ rows: [{ id: 1, name: 'Teste', admin: false }] });
+    pool.query.mockResolvedValue({ rows: [{ id: 1, name: 'Teste', email: 'teste@test.com', admin: false }] });
     const req = { userId: 1 };
     const res = mockRes();
     await authController.me(req, res);
-    expect(pool.query).toHaveBeenCalledWith('SELECT id, name, admin FROM users WHERE id = $1', [1]);
-    expect(res.json).toHaveBeenCalledWith({ id: 1, name: 'Teste', admin: false });
+    expect(pool.query).toHaveBeenCalledWith('SELECT id, name, email, admin FROM users WHERE id = $1', [1]);
+    expect(res.json).toHaveBeenCalledWith({ id: 1, name: 'Teste', email: 'teste@test.com', admin: false });
   });
 
   it('me - deve retornar 401 se usuário não existir mais', async () => {

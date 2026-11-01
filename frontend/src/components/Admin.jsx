@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { sanitize } from '../utils/sanitize'
 import { API_BASE_URL } from '../utils/api'
 import { getStoredUser, verifySession } from '../utils/session'
+import PasswordForm from './PasswordForm'
 import './Admin.css'
 
 function Admin() {
@@ -13,6 +14,7 @@ function Admin() {
   const [indicados, setIndicados] = useState([])
   const [users, setUsers] = useState([])
   const [editingId, setEditingId] = useState(null)
+  const [showForm, setShowForm] = useState(false)
 
   useEffect(() => {
     const stored = getStoredUser()
@@ -43,6 +45,7 @@ function Admin() {
   }, [])
 
   useEffect(() => {
+    setShowForm(false)
     if (activeTab === 'indicados') {
       fetchIndicados()
     } else if (activeTab === 'users') {
@@ -107,6 +110,29 @@ function Admin() {
     }
   }
 
+  const handleDeleteIndicado = async (indicado) => {
+    if (!window.confirm(`Remover o indicado ${indicado.name}?`)) return
+
+    const token = localStorage.getItem('token')
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/indicados/${indicado.id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Erro ao remover indicado')
+      }
+
+      setMessage('Indicado removido com sucesso')
+      fetchIndicados()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   const handleLogout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
@@ -159,12 +185,16 @@ function Admin() {
           body = new FormData()
           body.append('image', formData.imageFile)
         } else {
+          if (!Number.isInteger(formData.place) || formData.place < 1 || formData.place > 5) {
+            setError('Selecione a posição de 1 a 5')
+            return
+          }
           url = `${API_BASE_URL}/api/indicados`
           body = JSON.stringify({
             name: sanitize(formData.name),
             category: sanitize(formData.category),
             place: formData.place,
-            points: formData.points,
+            points: 6 - formData.place,
             user_id: user.id
           })
           headers['Content-Type'] = 'application/json'
@@ -197,6 +227,7 @@ function Admin() {
       setEditingId(null)
 
       if (activeTab === 'indicados') {
+        setShowForm(false)
         fetchIndicados()
       }
     } catch (err) {
@@ -213,7 +244,7 @@ function Admin() {
 
   const handleChange = (e) => {
     const { name, value } = e.target
-    const numericFields = ['year', 'indicado_id', 'place', 'points']
+    const numericFields = ['year', 'indicado_id']
     setFormData({ ...formData, [name]: numericFields.includes(name) ? parseInt(value, 10) || '' : value })
   }
 
@@ -278,6 +309,12 @@ function Admin() {
           onClick={() => { setActiveTab('recomendacoes'); setEditingId(null); setFormData({}) }}
         >
           Recomendações
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'password' ? 'active' : ''}`}
+          onClick={() => { setActiveTab('password'); setEditingId(null); setFormData({}) }}
+        >
+          Alterar Senha
         </button>
       </div>
 
@@ -346,7 +383,52 @@ function Admin() {
               </form>
             ) : (
               <div className="indicados-admin-list">
-                <h2>Todos os Indicados</h2>
+                <div className="list-header">
+                  <h2>Todos os Indicados</h2>
+                  <button
+                    type="button"
+                    className="add-btn"
+                    onClick={() => { setShowForm(!showForm); setMessage(''); setError('') }}
+                  >
+                    {showForm ? 'Cancelar' : '+ Adicionar'}
+                  </button>
+                </div>
+
+                {showForm && (
+                  <form onSubmit={handleSubmit} className="admin-form">
+                    <h2>Adicionar Indicado</h2>
+                    <div className="form-field">
+                      <label>Nome</label>
+                      <input type="text" name="name" value={formData.name || ''} onChange={handleChange} required />
+                    </div>
+                    <div className="form-field">
+                      <label>Categoria</label>
+                      <input type="text" name="category" value={formData.category || ''} onChange={handleChange} required />
+                    </div>
+                    <div className="form-field">
+                      <label>Posição</label>
+                      <div className="place-options">
+                        {[1, 2, 3, 4, 5].map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            className={`place-option ${formData.place === p ? 'selected' : ''}`}
+                            onClick={() => setFormData({ ...formData, place: p })}
+                          >
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="place-hint">
+                        {formData.place
+                          ? `${formData.place}º lugar = ${6 - formData.place} ${6 - formData.place === 1 ? 'ponto' : 'pontos'}`
+                          : '1º = 5 pontos · 5º = 1 ponto'}
+                      </p>
+                    </div>
+                    <button type="submit" className="submit-btn">Adicionar Indicado</button>
+                  </form>
+                )}
+
                 {indicados.length === 0 ? (
                   <p className="empty-message">Nenhum indicado encontrado.</p>
                 ) : (
@@ -361,9 +443,14 @@ function Admin() {
                           <p>Pontos: {indicado.points}</p>
                           <p>Usuário: {indicado.user_name}</p>
                         </div>
-                        <button onClick={() => handleEditImage(indicado)} className="edit-btn">
-                          {indicado.image ? 'Editar Imagem' : 'Adicionar Imagem'}
-                        </button>
+                        <div className="indicado-actions">
+                          <button onClick={() => handleEditImage(indicado)} className="edit-btn">
+                            {indicado.image ? 'Editar Imagem' : 'Adicionar Imagem'}
+                          </button>
+                          <button onClick={() => handleDeleteIndicado(indicado)} className="delete-btn">
+                            Remover
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -416,6 +503,12 @@ function Admin() {
             </div>
             <button type="submit" className="submit-btn">Adicionar</button>
           </form>
+        )}
+
+        {activeTab === 'password' && (
+          <div className="admin-form">
+            <PasswordForm />
+          </div>
         )}
       </div>
     </div>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { sanitize } from '../utils/sanitize'
 import { API_BASE_URL } from '../utils/api'
 import { getStoredUser, verifySession } from '../utils/session'
+import PasswordForm from './PasswordForm'
 import './User.css'
 
 function User() {
@@ -190,10 +191,14 @@ function User() {
         </section>
 
         <section className="user-section">
+          <h2>Alterar Senha</h2>
+          <PasswordForm />
+        </section>
+
+        <section className="user-section">
           <h2>Links Úteis</h2>
           <div className="user-links">
             <a href="#home">Voltar para Home</a>
-            <a href="#forgot-password">Alterar Senha</a>
           </div>
         </section>
       </main>

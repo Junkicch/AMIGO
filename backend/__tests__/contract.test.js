@@ -175,6 +175,11 @@ describe('contrato FE×BE: API real respondendo', () => {
     expect(res.status).toBe(401);
   });
 
+  it('DELETE /api/admin/indicados/:id existe e exige token de admin', async () => {
+    const res = await fetch(`${base}/api/admin/indicados/1`, { method: 'DELETE' });
+    expect(res.status).toBe(401);
+  });
+
   it('POST /api/request-password-reset responde 200 para email inexistente', async () => {
     const res = await fetch(`${base}/api/request-password-reset`, {
       method: 'POST',

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   deleteUsers,
+  delete_indicado,
   indicados,
   list_all_indicados,
   list_recomendacoes,
@@ -45,6 +46,7 @@ router.post('/admin/vencedores', adminMiddleware, vencedores);
 router.get('/admin/all_indicados', adminMiddleware, list_all_indicados);
 router.get('/admin/list_users', adminMiddleware, list_users);
 router.put('/admin/indicados/:id', adminMiddleware, upload.single('image'), update_indicado);
+router.delete('/admin/indicados/:id', adminMiddleware, delete_indicado);
 router.delete('/admin/deleteUsers', adminMiddleware, deleteUsers);
 
 export default router;
