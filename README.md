@@ -11,20 +11,32 @@ O AMIGO é um evento de premiação onde usuários indicam seus favoritos em div
 ### Usuários
 - Cadastro e login
 - Indicar favoritos em diversas categorias
-- Visualizar seus indicados
+- Visualizar seus indicados (repetidos agrupados, com soma de pontos)
+- Votar nos indicados abertos pelo admin, por categoria, escolhendo as posições
 - Alterar senha
 
 ### Administradores
-- Gerenciar usuários (registrar novos)
+- Gerenciar usuários (registrar, listar e excluir)
 - Visualizar todos os indicados de todos os usuários
+- Adicionar/editar/remover indicados
 - Adicionar/editar imagens nos indicados
+- Abrir/encerrar a votação de cada indicado (botão "Para votação")
 - Cadastrar vencedores
 - Cadastrar recomendações
+- Alterar a própria senha
+- Logs de auditoria da API (`/api/admin/audit-logs`)
 
 ### Landing Page
 - Slider de destaque
 - Vencedores do ano
 - Recomendações mensais
+
+### Votação
+- O admin abre/fecha a votação indicado por indicado (botão "Para votação")
+- O usuário vota por categoria: escolhe a posição de cada indicado e confirma para avançar
+- Pontuação: `6 − posição` (1º = 5 pontos, 2º = 4, …)
+- Indicados repetidos (mesmo nome e categoria) aparecem agrupados, com soma de pontos
+- Votos são substituídos ao confirmar novamente a mesma categoria
 
 ## Tecnologias
 
@@ -33,12 +45,15 @@ O AMIGO é um evento de premiação onde usuários indicam seus favoritos em div
 - Vite
 - GSAP (animações)
 - Lenis (smooth scroll)
+- Vitest + Testing Library (testes)
 
 ### Backend
 - Express 5
 - PostgreSQL
 - JWT (autenticação)
 - bcrypt (senhas)
+- Helmet (CSP) + express-rate-limit (limite por IP)
+- Nodemailer (e-mail SMTP configurável)
 
 ## Estrutura
 
@@ -55,12 +70,16 @@ AMIGO/
 │   │   │   ├── Home.jsx
 │   │   │   ├── Login.jsx
 │   │   │   ├── NavBar.jsx
+│   │   │   ├── PasswordForm.jsx # Alterar senha (logado)
 │   │   │   ├── Recomendacoes.jsx
 │   │   │   ├── Register.jsx   # Apenas admins
 │   │   │   ├── Sobre.jsx
 │   │   │   ├── User.jsx       # Painel do usuário
 │   │   │   └── Vencedores.jsx
+│   │   ├── utils/         # api.js, session.js, sanitize.js, groupIndicados.js
+│   │   ├── __tests__/     # Testes (Vitest)
 │   │   └── App.jsx
+│   ├── index.html         # CDNs com SRI
 │   └── package.json
 │
 ├── backend/           # Express + PostgreSQL
@@ -68,13 +87,22 @@ AMIGO/
 │   │   ├── db.js          # Pool de conexão
 │   │   └── schema.sql     # Schema do banco
 │   ├── controllers/
-│   │   └── authController.js
+│   │   ├── authController.js
+│   │   └── auditController.js
 │   ├── middleware/
 │   │   ├── auth.js        # JWT + admin
-│   │   └── rateLimiter.js # Bloqueio permanente
+│   │   ├── rateLimiter.js # Bloqueio por conta
+│   │   └── upload.js      # Multer (imagens até 5MB)
+│   ├── services/
+│   │   ├── auditService.js   # Registro de eventos
+│   │   └── emailService.js   # Transporte SMTP
 │   ├── routes/
-│   │   └── authRoutes.js
-│   ├── index.js
+│   │   ├── index.js       # Monta /api e /api/admin
+│   │   ├── authRoutes.js
+│   │   └── auditRoutes.js
+│   ├── __tests__/         # Testes (Jest), inclui contract tests
+│   ├── app.js             # Express app (sem listen)
+│   ├── index.js           # Sobe o servidor
 │   └── package.json
 │
 └── README.md
@@ -103,7 +131,12 @@ Executar schema:
 psql -U postgres -d amigo_db -f config/schema.sql
 ```
 
-Configurar `.env`:
+Configurar `.env` (copie o exemplo):
+```bash
+cp .env.example .env
+```
+
+Variáveis (`backend/.env.example`):
 ```
 DB_USER=postgres
 DB_PASSWORD=sua_senha
@@ -112,6 +145,11 @@ DB_PORT=5432
 DB_NAME=amigo_db
 JWT_SECRET=sua_chave_secreta
 PORT=3001
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USER=usuario@gmail.com
+EMAIL_PASS=senha-de-aplicativo
+FRONTEND_URL=http://localhost:5173
 ```
 
 Iniciar:
@@ -123,8 +161,14 @@ npm run dev
 
 ```bash
 cd frontend
+cp .env.example .env
 npm install
 npm run dev
+```
+
+`frontend/.env`:
+```
+VITE_API_BASE_URL=http://localhost:3001
 ```
 
 Acesse: `http://localhost:5173`
@@ -144,8 +188,12 @@ Acesse: `http://localhost:5173`
 ### Autenticadas
 | Método | Rota | Descrição |
 |--------|------|-----------|
+| GET | `/api/me` | Dados do usuário logado (do banco) |
 | POST | `/api/indicados` | Adicionar indicado |
 | GET | `/api/user_list_indicados` | Meus indicados |
+| GET | `/api/voting` | Indicados abertos para votação + meus votos |
+| POST | `/api/voting` | Registrar votos de uma categoria |
+| PUT | `/api/update` | Alterar nome/email/senha (com senha atual) |
 
 ### Admin
 | Método | Rota | Descrição |
@@ -153,17 +201,45 @@ Acesse: `http://localhost:5173`
 | POST | `/api/admin/register` | Registrar usuário |
 | POST | `/api/admin/recomendacoes` | Adicionar recomendação |
 | POST | `/api/admin/vencedores` | Adicionar vencedor |
-| GET | `/api/admin/list_indicados` | Listar indicados (admin) |
 | GET | `/api/admin/all_indicados` | Todos os indicados |
-| PUT | `/api/admin/indicados/:id` | Atualizar imagem do indicado |
+| PUT | `/api/admin/indicados/:id` | Atualizar indicado/imagem |
+| PUT | `/api/admin/indicados/:id/voting` | Abrir/encerrar votação do indicado |
+| DELETE | `/api/admin/indicados/:id` | Remover indicado (cascade) |
+| GET | `/api/admin/list_users` | Listar usuários comuns |
+| DELETE | `/api/admin/deleteUsers` | Excluir usuário (cascade) |
+| GET | `/api/admin/audit-logs` | Últimos 100 logs de auditoria |
+
+### Outras
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET | `/api/status` | Health check |
+| GET | `/uploads/:arquivo` | Imagens enviadas (só jpeg/jpg/png/gif/webp) |
+
+## Testes
+
+```bash
+# Backend (Jest) — 67 testes
+cd backend && npm test
+
+# Frontend (Vitest) — 135 testes
+cd frontend && npm test        # ou: npx vitest run (execução única)
+
+# Lint (0 problemas) e build
+cd frontend && npm run lint && npm run build
+```
 
 ## Segurança
 
 - Senhas hasheadas com bcrypt
 - Autenticação via JWT (24h)
-- Rate limiter: 3 tentativas → bloqueio permanente
-- Reset de senha via link com token (1h de validade)
-- Bloqueio desbloqueado apenas ao redefinir senha
+- Rate limiter por conta: 3 tentativas → bloqueio permanente
+- Rate limit por IP: 300 requisições/15min em `/api` (express-rate-limit)
+- Reset de senha via link com token (1h de validade), sem vazamento de existência de e-mail
+- Verificação de sessão no backend (`/api/me`) — localStorage forjado é expulso
+- Helmet com CSP e CORP liberado só para as imagens de `/uploads`
+- CDNs do frontend com Subresource Integrity (SRI)
+- `/uploads` restrito a extensões de imagem, sem listagem de diretório
+- Logs de auditoria de login, registro, reset, atualização, exclusões e votação (`INDICADO_VOTING`, `VOTE_SUBMITTED`)
 
 ## Licença
 

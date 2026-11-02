@@ -1,5 +1,4 @@
-/* global Lenis */
-gsap.registerPlugin(MotionPathPlugin, ScrollTrigger)
+gsap.registerPlugin(ScrollTrigger)
 
 function runLoadAnimations() {
   gsap.from('.navbar', {

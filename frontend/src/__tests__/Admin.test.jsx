@@ -532,3 +532,47 @@ test("Admin - erro da API ao remover indicado", async () => {
   expect(await screen.findByText('Indicado não encontrado')).toBeDefined();
   expect(screen.getByText('Filme A')).toBeDefined();
 });
+
+test("Admin - indicados repetidos agrupam somando pontos", async () => {
+  renderAsAdmin();
+  globalThis.fetch.mockResolvedValue({
+    ok: true,
+    json: () => Promise.resolve([
+      { id: 1, name: 'Filme A', category: 'Filme', place: 1, points: 5, user_name: 'User1', image: null },
+      { id: 2, name: 'Filme A', category: 'Filme', place: 2, points: 4, user_name: 'User2', image: null },
+    ]),
+  });
+  fireEvent.click(screen.getByText('Indicados'));
+
+  expect(await screen.findByText('Filme A')).toBeDefined();
+  expect(screen.getByText('Pontos: 9 (soma de 2 indicações)')).toBeDefined();
+  expect(screen.getByText('User1 · 1º · 5 pts')).toBeDefined();
+  expect(screen.getByText('User2 · 2º · 4 pts')).toBeDefined();
+  expect(screen.getAllByText('Para votação')).toHaveLength(2);
+});
+
+test("Admin - botão Para votação abre a votação via PUT", async () => {
+  renderAsAdmin();
+  globalThis.fetch
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([{ id: 1, name: 'Filme A', category: 'Filme', place: 1, points: 5, user_name: 'User1', image: null, voting: false }]) })
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ message: 'Indicado aberto para votação' }) })
+    .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([{ id: 1, name: 'Filme A', category: 'Filme', place: 1, points: 5, user_name: 'User1', image: null, voting: true }]) });
+  fireEvent.click(screen.getByText('Indicados'));
+  expect(await screen.findByText('Filme A')).toBeDefined();
+
+  fireEvent.click(screen.getByText('Para votação'));
+
+  await waitFor(() => {
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3001/api/admin/indicados/1/voting',
+      expect.objectContaining({
+        method: 'PUT',
+        headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }),
+        body: JSON.stringify({ voting: true }),
+      })
+    );
+    expect(screen.getByText('Indicado aberto para votação')).toBeDefined();
+    expect(screen.getByText('Encerrar votação')).toBeDefined();
+    expect(screen.queryByText('Para votação')).toBeNull();
+  });
+});

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { sanitize } from '../utils/sanitize'
 import { API_BASE_URL } from '../utils/api'
 import { getStoredUser, verifySession } from '../utils/session'
+import { groupIndicados } from '../utils/groupIndicados'
 import PasswordForm from './PasswordForm'
 import './Admin.css'
 
@@ -242,6 +243,33 @@ function Admin() {
     setError('')
   }
 
+  const handleToggleVoting = async (indicado) => {
+    setMessage('')
+    setError('')
+    const token = localStorage.getItem('token')
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/indicados/${indicado.id}/voting`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ voting: !indicado.voting })
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Erro ao atualizar votação')
+      }
+
+      setMessage(data.message)
+      fetchIndicados()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   const handleChange = (e) => {
     const { name, value } = e.target
     const numericFields = ['year', 'indicado_id']
@@ -433,23 +461,41 @@ function Admin() {
                   <p className="empty-message">Nenhum indicado encontrado.</p>
                 ) : (
                   <div className="indicados-grid">
-                    {indicados.map((indicado) => (
-                      <div key={indicado.id} className="indicado-admin-card">
-                        {indicado.image && <img src={indicado.image} alt={indicado.name} className="indicado-admin-img" />}
+                    {groupIndicados(indicados).map((group) => (
+                      <div key={group.key} className="indicado-admin-card">
+                        {group.image && <img src={group.image} alt={group.name} className="indicado-admin-img" />}
                         <div className="indicado-admin-info">
-                          <h3>{indicado.name}</h3>
-                          <p>Categoria: {indicado.category}</p>
-                          <p>Posição: {indicado.place}</p>
-                          <p>Pontos: {indicado.points}</p>
-                          <p>Usuário: {indicado.user_name}</p>
-                        </div>
-                        <div className="indicado-actions">
-                          <button onClick={() => handleEditImage(indicado)} className="edit-btn">
-                            {indicado.image ? 'Editar Imagem' : 'Adicionar Imagem'}
-                          </button>
-                          <button onClick={() => handleDeleteIndicado(indicado)} className="delete-btn">
-                            Remover
-                          </button>
+                          <h3>{group.name}</h3>
+                          <p>Categoria: {group.category}</p>
+                          <p>
+                            Pontos: {group.points}
+                            {group.rows.length > 1 ? ` (soma de ${group.rows.length} indicações)` : ''}
+                          </p>
+                          <ul className="indicado-rows">
+                            {group.rows.map((indicado) => (
+                              <li key={indicado.id} className="indicado-row">
+                                <span className="indicado-row-info">
+                                  {indicado.user_name} · {indicado.place}º · {indicado.points} pts
+                                  {indicado.voting ? ' · em votação' : ''}
+                                </span>
+                                <span className="indicado-row-actions">
+                                  <button
+                                    type="button"
+                                    className={`vote-btn ${indicado.voting ? 'active' : ''}`}
+                                    onClick={() => handleToggleVoting(indicado)}
+                                  >
+                                    {indicado.voting ? 'Encerrar votação' : 'Para votação'}
+                                  </button>
+                                  <button type="button" onClick={() => handleEditImage(indicado)} className="edit-btn">
+                                    {indicado.image ? 'Editar Imagem' : 'Adicionar Imagem'}
+                                  </button>
+                                  <button type="button" onClick={() => handleDeleteIndicado(indicado)} className="delete-btn">
+                                    Remover
+                                  </button>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       </div>
                     ))}

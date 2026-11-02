@@ -513,4 +513,147 @@ export const list_all_indicados = async (req, res) => {
   }
 };
 
+export const set_indicado_voting = async (req, res) => {
+  try {
+    const indicadoId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(indicadoId) || indicadoId < 1) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
+
+    const { voting } = req.body;
+    if (typeof voting !== 'boolean') {
+      return res.status(400).json({ error: 'Valor de votação inválido' });
+    }
+
+    const result = await pool.query(
+      'UPDATE indicados SET voting = $1 WHERE id = $2 RETURNING id, name, category, voting',
+      [voting, indicadoId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Indicado não encontrado' });
+    }
+
+    const indicado = result.rows[0];
+    await log(req.userId, 'INDICADO_VOTING', { indicadoId, name: indicado.name, voting }, req);
+
+    res.json({
+      message: voting ? 'Indicado aberto para votação' : 'Votação encerrada',
+      indicado
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Erro no servidor' });
+  }
+};
+
+export const voting_data = async (req, res) => {
+  try {
+    const open = await pool.query(
+      'SELECT id, name, category, points, image FROM indicados WHERE voting = true ORDER BY category, points DESC, id'
+    );
+    const myVotes = await pool.query(
+      'SELECT indicado_id, place FROM votes WHERE user_id = $1',
+      [req.userId]
+    );
+    res.json({ indicados: open.rows, myVotes: myVotes.rows });
+  } catch (error) {
+    res.status(500).json({ error: 'Erro no servidor' });
+  }
+};
+
+export const submit_votes = async (req, res) => {
+  try {
+    let { category, votes } = req.body;
+
+    category = xss(category?.trim().toLowerCase());
+    const categoryRegex = /^[a-zA-ZÀ-ÿ\s]{2,50}$/;
+    if (!category || !categoryRegex.test(category)) {
+      return res.status(400).json({ error: 'Categoria inválida' });
+    }
+
+    if (!Array.isArray(votes) || votes.length === 0) {
+      return res.status(400).json({ error: 'Nenhum voto enviado' });
+    }
+
+    // Todos os indicados abertos da categoria precisam receber posição
+    const openResult = await pool.query(
+      'SELECT id, name FROM indicados WHERE voting = true AND category = $1',
+      [category]
+    );
+    const openRows = openResult.rows;
+    const openIds = openRows.map((r) => r.id);
+    const nameById = new Map(openRows.map((r) => [r.id, r.name]));
+
+    if (openIds.length === 0) {
+      return res.status(400).json({ error: 'Categoria não está aberta para votação' });
+    }
+
+    const seen = new Set();
+    const normalized = [];
+    for (const v of votes) {
+      const indicadoId = Number(v?.indicado_id);
+      const place = Number(v?.place);
+      if (!Number.isInteger(indicadoId) || !Number.isInteger(place)) {
+        return res.status(400).json({ error: 'Voto inválido' });
+      }
+      if (!nameById.has(indicadoId)) {
+        return res.status(400).json({ error: 'Indicado não pertence a esta categoria' });
+      }
+      if (seen.has(indicadoId)) {
+        return res.status(400).json({ error: 'Indicado repetido no voto' });
+      }
+      seen.add(indicadoId);
+      normalized.push({ indicadoId, place });
+    }
+
+    if (normalized.length !== openIds.length) {
+      return res.status(400).json({ error: 'Posicione todos os indicados da categoria' });
+    }
+
+    // Repetidos (mesmo nome) votam na mesma posição e as posições
+    // distintas formam 1..N (N = nomes distintos) — mesma pontuação do admin: 6 - place
+    const placeByName = new Map();
+    for (const v of normalized) {
+      const name = nameById.get(v.indicadoId);
+      if (placeByName.has(name) && placeByName.get(name) !== v.place) {
+        return res.status(400).json({ error: 'Indicados com o mesmo nome devem ficar na mesma posição' });
+      }
+      placeByName.set(name, v.place);
+    }
+
+    const namePlaces = [...placeByName.values()].sort((a, b) => a - b);
+    const expected = Array.from({ length: placeByName.size }, (_, i) => i + 1);
+    if (namePlaces.some((p, i) => p !== expected[i])) {
+      return res.status(400).json({ error: `As posições precisam ser únicas, de 1 até ${placeByName.size}` });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Substitui todo o boletim do usuário nesta categoria
+      await client.query(
+        'DELETE FROM votes WHERE user_id = $1 AND indicado_id IN (SELECT id FROM indicados WHERE category = $2)',
+        [req.userId, category]
+      );
+      for (const v of normalized) {
+        await client.query(
+          'INSERT INTO votes (user_id, indicado_id, place) VALUES ($1, $2, $3)',
+          [req.userId, v.indicadoId, v.place]
+        );
+      }
+      await client.query('COMMIT');
+    } catch (txError) {
+      await client.query('ROLLBACK');
+      throw txError;
+    } finally {
+      client.release();
+    }
+
+    await log(req.userId, 'VOTE_SUBMITTED', { category, count: normalized.length }, req);
+    res.status(201).json({ message: 'Voto registrado com sucesso' });
+  } catch (error) {
+    res.status(500).json({ error: 'Erro no servidor' });
+  }
+};
+
 

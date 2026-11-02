@@ -20,8 +20,11 @@ CREATE TABLE indicados (
   points INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
   image VARCHAR(500),
+  voting BOOLEAN NOT NULL DEFAULT false,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+ALTER TABLE indicados ADD COLUMN IF NOT EXISTS voting BOOLEAN NOT NULL DEFAULT false;
 
 CREATE TABLE vencedores (
   id SERIAL PRIMARY KEY,
@@ -29,6 +32,18 @@ CREATE TABLE vencedores (
   year INTEGER NOT NULL,
   indicado_id INTEGER NOT NULL,
   FOREIGN KEY (indicado_id) REFERENCES indicados(id) ON DELETE CASCADE
+);
+
+-- Votos: um usuário vota no máximo uma vez por indicado (último voto vence)
+CREATE TABLE votes (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  indicado_id INTEGER NOT NULL,
+  place INTEGER NOT NULL,
+  created_at TIMESTAMP DEFAULT NOW(),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (indicado_id) REFERENCES indicados(id) ON DELETE CASCADE,
+  UNIQUE (user_id, indicado_id)
 );
 
 CREATE OR REPLACE FUNCTION validar_senha()

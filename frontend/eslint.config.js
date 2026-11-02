@@ -18,6 +18,8 @@ export default defineConfig([
       globals: {
         ...globals.browser,
         Lenis: 'readonly',
+        gsap: 'readonly',
+        ScrollTrigger: 'readonly',
       },
       parserOptions: {
         ecmaVersion: 'latest',

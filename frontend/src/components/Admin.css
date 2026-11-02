@@ -319,10 +319,54 @@
   font-size: 0.9rem;
 }
 
-.indicado-actions {
+.indicado-rows {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
   display: flex;
+  flex-direction: column;
   gap: 0.5rem;
-  margin-top: 1rem;
+}
+
+.indicado-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  background-color: #232323;
+  border: 1px solid #333;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: #aaa;
+}
+
+.indicado-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.vote-btn {
+  padding: 0.35rem 0.75rem;
+  background-color: #2f9e44;
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.8rem;
+  transition: background-color 0.2s;
+}
+
+.vote-btn:hover {
+  background-color: #278a3a;
+}
+
+.vote-btn.active {
+  background-color: #e67700;
+}
+
+.vote-btn.active:hover {
+  background-color: #d96f00;
 }
 
 .edit-btn {

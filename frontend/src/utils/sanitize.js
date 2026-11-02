@@ -8,15 +8,3 @@ export function sanitize(str) {
     stripIgnoreTagBody: ['script', 'style']
   })
 }
-
-export function sanitizeObject(obj) {
-  const sanitized = {}
-  for (const [key, value] of Object.entries(obj)) {
-    if (typeof value === 'string') {
-      sanitized[key] = sanitize(value)
-    } else {
-      sanitized[key] = value
-    }
-  }
-  return sanitized
-}

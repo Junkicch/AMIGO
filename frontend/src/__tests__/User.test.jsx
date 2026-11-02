@@ -212,3 +212,119 @@ test("User - redireciona para #admin se backend diz que é admin", async () => {
     expect(window.location.href).toBe('#admin');
   });
 });
+
+function renderVoting(votingResponse) {
+  localStorage.setItem('user', JSON.stringify(user));
+  localStorage.setItem('token', 'fake-token');
+  globalThis.fetch.mockImplementation((url, options = {}) => {
+    if (String(url).includes('/api/me')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(user) });
+    }
+    if (String(url).includes('/api/user_list_indicados')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+    }
+    if (String(url).includes('/api/voting') && options.method === 'POST') {
+      return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve({ message: 'Voto registrado com sucesso' }) });
+    }
+    if (String(url).includes('/api/voting')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(votingResponse) });
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+  });
+  render(<User />);
+}
+
+test("User - votação vazia mostra mensagem", async () => {
+  renderVoting({ indicados: [], myVotes: [] });
+  expect(await screen.findByText('Nenhum indicado aberto para votação no momento.')).toBeDefined();
+});
+
+test("User - votação por categoria: posições e confirmação indo para a próxima", async () => {
+  renderVoting({
+    indicados: [
+      { id: 1, name: 'filme a', category: 'filme', points: 5, image: null },
+      { id: 2, name: 'filme b', category: 'filme', points: 4, image: null },
+      { id: 3, name: 'serie c', category: 'serie', points: 3, image: null },
+    ],
+    myVotes: [],
+  });
+
+  expect(await screen.findByText(/Categoria 1 de 2/)).toBeDefined();
+  expect(screen.getByText('filme')).toBeDefined();
+  expect(screen.getByText('filme a')).toBeDefined();
+  expect(screen.getByText('filme b')).toBeDefined();
+
+  // card filme a → posição 1, card filme b → posição 2
+  fireEvent.click(screen.getAllByRole('button', { name: '1' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: '2' })[1]);
+  fireEvent.click(screen.getByText('Confirmar e próxima'));
+
+  expect(await screen.findByText(/Categoria 2 de 2/)).toBeDefined();
+  expect(screen.getByText('serie')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: '1' }));
+  fireEvent.click(screen.getByText('Confirmar voto'));
+
+  await waitFor(() => {
+    expect(screen.getByText('Votação confirmada em todas as categorias!')).toBeDefined();
+  });
+
+  const posts = globalThis.fetch.mock.calls.filter((c) => c[1]?.method === 'POST');
+  expect(posts).toHaveLength(2);
+  expect(posts[0][0]).toBe('http://localhost:3001/api/voting');
+  expect(JSON.parse(posts[0][1].body)).toEqual({
+    category: 'filme',
+    votes: [
+      { indicado_id: 1, place: 1 },
+      { indicado_id: 2, place: 2 },
+    ],
+  });
+  expect(JSON.parse(posts[1][1].body)).toEqual({
+    category: 'serie',
+    votes: [{ indicado_id: 3, place: 1 }],
+  });
+});
+
+test("User - confirmar sem posicionar todos mostra erro e não vota", async () => {
+  renderVoting({
+    indicados: [
+      { id: 1, name: 'filme a', category: 'filme', points: 5, image: null },
+      { id: 2, name: 'filme b', category: 'filme', points: 4, image: null },
+    ],
+    myVotes: [],
+  });
+
+  expect(await screen.findByText(/Categoria 1 de 1/)).toBeDefined();
+  fireEvent.click(screen.getByText('Confirmar voto'));
+
+  expect(await screen.findByText('Posicione todos os indicados antes de confirmar')).toBeDefined();
+  expect(globalThis.fetch.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(false);
+});
+
+test("User - voto anterior é pré-preenchido nas posições", async () => {
+  renderVoting({
+    indicados: [
+      { id: 1, name: 'filme a', category: 'filme', points: 5, image: null },
+      { id: 2, name: 'filme b', category: 'filme', points: 4, image: null },
+    ],
+    myVotes: [
+      { indicado_id: 1, place: 2 },
+      { indicado_id: 2, place: 1 },
+    ],
+  });
+
+  expect(await screen.findByText(/Categoria 1 de 1/)).toBeDefined();
+  const selectedButtons = document.querySelectorAll('.place-option.selected');
+  expect(selectedButtons).toHaveLength(2);
+  expect(selectedButtons[0].textContent).toBe('2');
+  expect(selectedButtons[1].textContent).toBe('1');
+});
+
+test("User - indicados repetidos somam pontos na lista do usuário", async () => {
+  renderAsUser([
+    { id: 1, name: 'Filme A', category: 'Filme', place: 1, points: 5, image: null },
+    { id: 2, name: 'Filme A', category: 'Filme', place: 2, points: 4, image: null },
+  ]);
+  expect(await screen.findByText('Filme A')).toBeDefined();
+  expect(screen.getByText('Posições: 1º, 2º')).toBeDefined();
+  expect(screen.getByText('Pontos: 9 (soma de 2 indicações)')).toBeDefined();
+});
