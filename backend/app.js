@@ -4,11 +4,6 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import routes from './routes/index.js';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const app = express();
 
@@ -41,7 +36,7 @@ app.use(helmet({
       imgSrc: ["'self'", 'data:', 'blob:']
     }
   },
-  // imagens de /uploads são carregadas pelo frontend em outra origem
+  // imagens vêm do Vercel Blob, em outra origem
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 app.use(cors({
@@ -56,26 +51,11 @@ app.use(express.json());
 
 app.use('/api', apiLimiter);
 
-const UPLOAD_EXT = /\.(jpe?g|png|gif|webp)$/i;
-app.use('/uploads', (req, res, next) => {
-  let pathname;
-  try {
-    pathname = decodeURIComponent(req.path);
-  } catch {
-    return res.status(400).end();
-  }
-  if (!UPLOAD_EXT.test(pathname)) return res.status(404).end();
-  next();
-}, express.static(path.join(__dirname, 'uploads'), {
-  index: false,
-  dotfiles: 'deny'
-}));
-
 app.use('/api', routes);
 
 app.use((err, req, res, next) => {
   if (err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ error: 'Arquivo muito grande. Máximo: 5MB' });
+    return res.status(400).json({ error: 'Arquivo muito grande. Máximo: 4MB' });
   }
   if (err.message?.includes('Apenas imagens')) {
     return res.status(400).json({ error: err.message });

@@ -90,11 +90,12 @@ describe('../controllers/authController.js', () => {
 
 
   it('update_indicado - deve atualizar imagem do indicado', async () => {
-    pool.query.mockResolvedValue({ rows: [{ id: 1, name: 'Indicado', image: '/uploads/foto.jpg' }] });
-    const req = { params: { id: 1 }, file: { filename: 'foto.jpg' } };
+    const blobUrl = 'https://blob.vercel-storage.com/amigo/foto.jpg';
+    pool.query.mockResolvedValue({ rows: [{ id: 1, name: 'Indicado', image: blobUrl }] });
+    const req = { params: { id: 1 }, file: { filename: blobUrl } };
     const res = mockRes();
     await authController.update_indicado(req, res);
-    expect(res.json).toHaveBeenCalledWith({ message: 'Imagem atualizada', indicado: { id: 1, name: 'Indicado', image: '/uploads/foto.jpg' } });
+    expect(res.json).toHaveBeenCalledWith({ message: 'Imagem atualizada', indicado: { id: 1, name: 'Indicado', image: blobUrl } });
   });
 
   it('vencedores - deve retornar 201', async () => {

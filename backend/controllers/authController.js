@@ -403,7 +403,7 @@ export const recomendacoes = async (req, res) => {
       return res.status(400).json({ error: 'Mês inválido' });
     }
 
-    const image = req.file ? `/uploads/${req.file.filename}` : null;
+    const image = req.file ? req.file.filename : null;
 
     const result = await pool.query(
       'INSERT INTO recomendações (name, author, month, image) VALUES ($1, $2, $3, $4) RETURNING name, month',
@@ -472,7 +472,7 @@ export const update_indicado = async (req, res) => {
       return res.status(400).json({ error: 'Nenhum arquivo enviado' });
     }
 
-    const image = `/uploads/${req.file.filename}`;
+    const image = req.file.filename;
 
     const result = await pool.query(
       'UPDATE indicados SET image = $1 WHERE id = $2 RETURNING id, name, image',

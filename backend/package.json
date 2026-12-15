@@ -6,10 +6,13 @@
   "scripts": {
     "dev": "nodemon index.js",
     "start": "node index.js",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "check:db": "node scripts/checkDb.js"
   },
   "license": "MIT",
   "dependencies": {
+    "24": "^0.0.0",
+    "@vercel/blob": "^2.9.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.2.4",

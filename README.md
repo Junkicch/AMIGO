@@ -9,7 +9,8 @@ O AMIGO é um evento de premiação onde usuários indicam seus favoritos em div
 ## Funcionalidades
 
 ### Usuários
-- Cadastro e login
+- Login (contas criadas por administradores)
+- Recuperação de senha por e-mail (link com token)
 - Indicar favoritos em diversas categorias
 - Visualizar seus indicados (repetidos agrupados, com soma de pontos)
 - Votar nos indicados abertos pelo admin, por categoria, escolhendo as posições
@@ -18,7 +19,7 @@ O AMIGO é um evento de premiação onde usuários indicam seus favoritos em div
 ### Administradores
 - Gerenciar usuários (registrar, listar e excluir)
 - Visualizar todos os indicados de todos os usuários
-- Adicionar/editar/remover indicados
+- Adicionar/remover indicados
 - Adicionar/editar imagens nos indicados
 - Abrir/encerrar a votação de cada indicado (botão "Para votação")
 - Cadastrar vencedores
@@ -45,6 +46,7 @@ O AMIGO é um evento de premiação onde usuários indicam seus favoritos em div
 - Vite
 - GSAP (animações)
 - Lenis (smooth scroll)
+- xss (sanitização de entradas)
 - Vitest + Testing Library (testes)
 
 ### Backend
@@ -52,6 +54,7 @@ O AMIGO é um evento de premiação onde usuários indicam seus favoritos em div
 - PostgreSQL
 - JWT (autenticação)
 - bcrypt (senhas)
+- xss (sanitização de entradas)
 - Helmet (CSP) + express-rate-limit (limite por IP)
 - Nodemailer (e-mail SMTP configurável)
 
@@ -78,6 +81,7 @@ AMIGO/
 │   │   │   └── Vencedores.jsx
 │   │   ├── utils/         # api.js, session.js, sanitize.js, groupIndicados.js
 │   │   ├── __tests__/     # Testes (Vitest)
+│   │   ├── animations.js  # Animações (GSAP + Lenis)
 │   │   └── App.jsx
 │   ├── index.html         # CDNs com SRI
 │   └── package.json
@@ -111,7 +115,7 @@ AMIGO/
 ## Setup
 
 ### Pré-requisitos
-- Node.js 18+
+- Node.js 20.19+ (ou 22.12+)
 - PostgreSQL 14+
 
 ### Backend
@@ -120,6 +124,8 @@ AMIGO/
 cd backend
 npm install
 ```
+
+Configure no `.env`: `DATABASE_URL` (Neon) e `BLOB_READ_WRITE_TOKEN` (Vercel Blob).
 
 Criar banco de dados:
 ```sql
@@ -213,13 +219,15 @@ Acesse: `http://localhost:5173`
 | Método | Rota | Descrição |
 |--------|------|-----------|
 | GET | `/api/status` | Health check |
-| GET | `/uploads/:arquivo` | Imagens enviadas (só jpeg/jpg/png/gif/webp) |
 
 ## Testes
 
 ```bash
 # Backend (Jest) — 67 testes
 cd backend && npm test
+
+# Validar conexão com o Postgres configurado
+cd backend && npm run check:db
 
 # Frontend (Vitest) — 135 testes
 cd frontend && npm test        # ou: npx vitest run (execução única)
@@ -228,17 +236,19 @@ cd frontend && npm test        # ou: npx vitest run (execução única)
 cd frontend && npm run lint && npm run build
 ```
 
+> Ambiente deste sandbox: a porta `5432` do Neon está bloqueada para saída. `npm run check:db` com `DATABASE_URL` apontando ao Neon funciona somente em um host com acesso à internet (como o deploy). Os testes Jest usam o Postgres local via `NODE_ENV=test`.
+
 ## Segurança
 
 - Senhas hasheadas com bcrypt
 - Autenticação via JWT (24h)
-- Rate limiter por conta: 3 tentativas → bloqueio permanente
+- Rate limiter por conta: 3 tentativas de login falhas → conta bloqueada até redefinir a senha
 - Rate limit por IP: 300 requisições/15min em `/api` (express-rate-limit)
 - Reset de senha via link com token (1h de validade), sem vazamento de existência de e-mail
 - Verificação de sessão no backend (`/api/me`) — localStorage forjado é expulso
-- Helmet com CSP e CORP liberado só para as imagens de `/uploads`
+- Helmet com CSP e CORP; imagens servidas pelo Vercel Blob (outra origem)
 - CDNs do frontend com Subresource Integrity (SRI)
-- `/uploads` restrito a extensões de imagem, sem listagem de diretório
+- Upload limitado a jpeg/jpg/png/gif/webp, máximo 4 MB, armazenado no Vercel Blob
 - Logs de auditoria de login, registro, reset, atualização, exclusões e votação (`INDICADO_VOTING`, `VOTE_SUBMITTED`)
 
 ## Licença
