@@ -174,10 +174,24 @@ npm run dev
 
 `frontend/.env`:
 ```
+# Desenvolvimento local
 VITE_API_BASE_URL=http://localhost:3001
 ```
 
 Acesse: `http://localhost:5173`
+
+### Deploy na Vercel
+
+Configure as env vars nos respectivos projetos da Vercel:
+
+- Backend: `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `JWT_SECRET`,
+  `FRONTEND_URL=https://amigo-lvlb.vercel.app`, `SEED_ADMIN_EMAIL`,
+  `SEED_ADMIN_PASSWORD`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`.
+- Frontend: `VITE_API_BASE_URL=https://amigo-sable-beta.vercel.app`.
+
+Após alterar env vars do frontend na Vercel, é necessário **fazer um novo deploy**
+porque `VITE_*` é embutido no bundle durante o build. O backend também precisa
+reiniciar/redeployar para pegar o novo `FRONTEND_URL` (CORS).
 
 ## Rotas da API
 

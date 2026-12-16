@@ -21,7 +21,8 @@ const apiLimiter = rateLimit({
 
 const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
   .split(',')
-  .map((origin) => origin.trim());
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 app.use(helmet({
   contentSecurityPolicy: {
