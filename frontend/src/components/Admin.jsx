@@ -47,7 +47,7 @@ function Admin() {
 
   useEffect(() => {
     setShowForm(false)
-    if (activeTab === 'indicados') {
+    if (activeTab === 'indicados' || activeTab === 'vencedores') {
       fetchIndicados()
     } else if (activeTab === 'users') {
       fetchUsers()
@@ -62,7 +62,7 @@ function Admin() {
       })
       if (response.ok) {
         const data = await response.json()
-        setIndicados(data)
+        setIndicados(Array.isArray(data) ? data : [])
       }
     } catch (err) {
       console.error('Erro ao buscar indicados:', err)
@@ -518,8 +518,23 @@ function Admin() {
               <input type="number" name="year" value={formData.year || ''} onChange={handleChange} required />
             </div>
             <div className="form-field">
-              <label>ID do Indicado</label>
-              <input type="number" name="indicado_id" value={formData.indicado_id || ''} onChange={handleChange} required />
+              <label>Indicado</label>
+              <select
+                name="indicado_id"
+                value={formData.indicado_id || ''}
+                onChange={handleChange}
+                required
+              >
+                <option value="">Selecione um indicado</option>
+                {indicados.map((indicado) => (
+                  <option key={indicado.id} value={indicado.id}>
+                    {indicado.name} - {indicado.category}
+                  </option>
+                ))}
+              </select>
+              {indicados.length === 0 && (
+                <small>Cadastre um indicado antes de adicionar um vencedor.</small>
+              )}
             </div>
             <button type="submit" className="submit-btn">Adicionar</button>
           </form>

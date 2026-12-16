@@ -115,7 +115,8 @@
   font-size: 0.9rem;
 }
 
-.form-field input {
+.form-field input,
+.form-field select {
   width: 100%;
   padding: 0.75rem;
   background-color: #1a1a1a;
@@ -126,7 +127,8 @@
   transition: border-color 0.2s;
 }
 
-.form-field input:focus {
+.form-field input:focus,
+.form-field select:focus {
   outline: none;
   border-color: #646cff;
 }

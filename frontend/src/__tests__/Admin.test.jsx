@@ -17,6 +17,10 @@ function getInput(name) {
   return document.querySelector(`input[name="${name}"]`);
 }
 
+function getSelect(name) {
+  return document.querySelector(`select[name="${name}"]`);
+}
+
 function renderAsAdmin() {
   localStorage.setItem('user', JSON.stringify(adminUser));
   localStorage.setItem('token', 'fake-token');
@@ -78,7 +82,7 @@ test("Admin - troca para aba Vencedores", () => {
   expect(screen.getByText('Adicionar Vencedor')).toBeDefined();
   expect(getInput('year')).toBeDefined();
   expect(getInput('category')).toBeDefined();
-  expect(getInput('indicado_id')).toBeDefined();
+  expect(getSelect('indicado_id')).toBeDefined();
 });
 
 test("Admin - troca para aba Recomendações", () => {
@@ -199,19 +203,42 @@ test("Admin - editar imagem com sucesso", async () => {
   });
 });
 
-test("Admin - submit vencedor com sucesso", async () => {
+test("Admin - submit vencedor com sucesso usando nome do indicado", async () => {
   renderAsAdmin();
-  globalThis.fetch.mockResolvedValue({
-    ok: true,
-    json: () => Promise.resolve({ message: 'Vencedor adicionado' })
+  globalThis.fetch.mockImplementation((url) => {
+    if (String(url).includes('/api/admin/all_indicados')) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve([{ id: 1, name: 'filme a', category: 'filme' }])
+      });
+    }
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ message: 'Vencedor adicionado' })
+    });
   });
+
   fireEvent.click(screen.getByText('Vencedores'));
+  await waitFor(() => {
+    expect(screen.getByText('filme a - filme')).toBeDefined();
+  });
+
   fireEvent.change(getInput('category'), { target: { value: 'filme' } });
   fireEvent.change(getInput('year'), { target: { value: '2026' } });
-  fireEvent.change(getInput('indicado_id'), { target: { value: '1' } });
+  fireEvent.change(getSelect('indicado_id'), { target: { value: '1' } });
   fireEvent.click(screen.getByText('Adicionar'));
+
   await waitFor(() => {
     expect(screen.getByText('Vencedor adicionado')).toBeDefined();
+  });
+
+  const calls = globalThis.fetch.mock.calls.filter(
+    (call) => String(call[0]).includes('/api/admin/vencedores')
+  );
+  expect(JSON.parse(calls[0][1].body)).toEqual({
+    category: 'filme',
+    year: 2026,
+    indicado_id: 1
   });
 });
 
