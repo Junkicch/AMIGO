@@ -123,7 +123,10 @@ export const requestPasswordReset = async (req, res) => {
       [resetToken, resetTokenExpiry, email]
     );
 
-    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',')[0].trim();
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173')
+      .split(',')[0]
+      .trim()
+      .replace(/\/+$/, '');
     const resetLink = `${frontendUrl}/#change-password?token=${resetToken}`;
 
     try {
@@ -141,7 +144,8 @@ export const requestPasswordReset = async (req, res) => {
       });
     } catch (emailError) {
       console.error(`[email] Falha ao enviar para ${email}:`, emailError.message);
-      console.log(`[reset] Link de redefinição (fallback): ${resetLink}`);
+      // Não registrar o link: ele contém o token de redefinição.
+      console.warn('[reset] Link de redefinição omitido dos logs para proteger o token');
       if (process.env.NODE_ENV === 'production') {
         return res.status(500).json({ error: 'Erro ao enviar email' });
       }

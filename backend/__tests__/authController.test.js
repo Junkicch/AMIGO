@@ -62,6 +62,25 @@ describe('../controllers/authController.js', () => {
     expect(res.json).toHaveBeenCalledWith({ message: 'Link de redefinição de senha enviado por email' });
   });
 
+  it('requestPasswordReset - deve remover barras finais da URL do link', async () => {
+    const urlAnterior = process.env.FRONTEND_URL;
+    try {
+      process.env.FRONTEND_URL = 'https://amigo-lvlb.vercel.app/, https://outro.example/';
+      pool.query.mockResolvedValue({ rows: [{ id: 1, email: 'teste@test.com' }] });
+      const req = { body: { email: 'teste@test.com' } };
+      const res = mockRes();
+
+      await authController.requestPasswordReset(req, res);
+
+      const html = transporter.sendMail.mock.calls[0][0].html;
+      expect(html).toContain('https://amigo-lvlb.vercel.app/#change-password?token=');
+      expect(html).not.toContain('vercel.app//#change-password');
+    } finally {
+      if (urlAnterior === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = urlAnterior;
+    }
+  });
+
 
   it('verifyResetToken - deve retornar validação', async () => {
     pool.query.mockResolvedValue({ rows: [{ id: 1, name: 'Teste' }] });
