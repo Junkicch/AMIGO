@@ -31,11 +31,11 @@ test("Vencedores - mostra mensagem quando vazio", async () => {
 test("Vencedores - renderiza lista da API", async () => {
   globalThis.fetch.mockResolvedValue({
     json: () => Promise.resolve([
-      { id: 1, category: 'Filme', year: 2024 },
+      { id: 1, category: 'Filme', year: 2024, indicado_nome: 'filme antigo' },
       { id: 2, category: 'Série', year: 2024 }
     ])
   });
   render(<Vencedores />);
-  expect(await screen.findByText('Filme - 2024')).toBeDefined();
+  expect(await screen.findByText('Filme - 2024 - filme antigo')).toBeDefined();
   expect(screen.getByText('Série - 2024')).toBeDefined();
 });

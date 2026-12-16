@@ -133,6 +133,18 @@
   border-color: #646cff;
 }
 
+.form-field label.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.form-field input[type="checkbox"] {
+  width: auto;
+  accent-color: #646cff;
+}
+
 .form-actions {
   display: flex;
   gap: 1rem;

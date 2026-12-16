@@ -202,8 +202,30 @@ function Admin() {
         }
       } else if (activeTab === 'vencedores') {
         url = `${API_BASE_URL}/api/admin/vencedores`
-        body = JSON.stringify({ category: sanitize(formData.category), year: formData.year, indicado_id: formData.indicado_id })
         headers['Content-Type'] = 'application/json'
+
+        if (formData.historico) {
+          const nome = sanitize(formData.indicado_nome || '').trim()
+          if (!nome) {
+            setError('Informe o nome do vencedor')
+            return
+          }
+          body = JSON.stringify({
+            category: sanitize(formData.category),
+            year: formData.year,
+            indicado_nome: nome
+          })
+        } else {
+          if (!Number.isInteger(formData.indicado_id) || formData.indicado_id < 1) {
+            setError('Selecione um indicado')
+            return
+          }
+          body = JSON.stringify({
+            category: sanitize(formData.category),
+            year: formData.year,
+            indicado_id: formData.indicado_id
+          })
+        }
       } else if (activeTab === 'recomendacoes') {
         url = `${API_BASE_URL}/api/admin/recomendacoes`
         body = new FormData()
@@ -271,7 +293,11 @@ function Admin() {
   }
 
   const handleChange = (e) => {
-    const { name, value } = e.target
+    const { name, value, type, checked } = e.target
+    if (type === 'checkbox') {
+      setFormData({ ...formData, [name]: checked })
+      return
+    }
     const numericFields = ['year', 'indicado_id']
     setFormData({ ...formData, [name]: numericFields.includes(name) ? parseInt(value, 10) || '' : value })
   }
@@ -518,24 +544,48 @@ function Admin() {
               <input type="number" name="year" value={formData.year || ''} onChange={handleChange} required />
             </div>
             <div className="form-field">
-              <label>Indicado</label>
-              <select
-                name="indicado_id"
-                value={formData.indicado_id || ''}
-                onChange={handleChange}
-                required
-              >
-                <option value="">Selecione um indicado</option>
-                {indicados.map((indicado) => (
-                  <option key={indicado.id} value={indicado.id}>
-                    {indicado.name} - {indicado.category}
-                  </option>
-                ))}
-              </select>
-              {indicados.length === 0 && (
-                <small>Cadastre um indicado antes de adicionar um vencedor.</small>
-              )}
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  name="historico"
+                  checked={!!formData.historico}
+                  onChange={handleChange}
+                />
+                Vencedor de edição anterior
+              </label>
             </div>
+            {formData.historico ? (
+              <div className="form-field">
+                <label>Nome do vencedor</label>
+                <input
+                  type="text"
+                  name="indicado_nome"
+                  value={formData.indicado_nome || ''}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+            ) : (
+              <div className="form-field">
+                <label>Indicado</label>
+                <select
+                  name="indicado_id"
+                  value={formData.indicado_id || ''}
+                  onChange={handleChange}
+                  required
+                >
+                  <option value="">Selecione um indicado</option>
+                  {indicados.map((indicado) => (
+                    <option key={indicado.id} value={indicado.id}>
+                      {indicado.name} - {indicado.category}
+                    </option>
+                  ))}
+                </select>
+                {indicados.length === 0 && (
+                  <small>Cadastre um indicado antes de adicionar um vencedor.</small>
+                )}
+              </div>
+            )}
             <button type="submit" className="submit-btn">Adicionar</button>
           </form>
         )}

@@ -359,7 +359,7 @@ export const deleteUsers = async (req, res) => {
 
 export const vencedores = async (req, res) => {
   try {
-    let { category, year, indicado_id } = req.body;
+    let { category, year, indicado_id, indicado_nome } = req.body;
 
     category = xss(category?.trim().toLowerCase());
     const categoryRegex = /^[a-zA-ZÀ-ÿ\s]{2,50}$/;
@@ -371,13 +371,21 @@ export const vencedores = async (req, res) => {
       return res.status(400).json({ error: 'Ano inválido' });
     }
 
-    if (!Number.isInteger(indicado_id) || indicado_id < 1) {
+    let nome = null;
+    if (typeof indicado_nome === 'string' && indicado_nome.trim()) {
+      nome = xss(indicado_nome.trim().toLowerCase());
+      const nameRegex = /^[a-zA-ZÀ-ÿ\s]{2,50}$/;
+      if (!nameRegex.test(nome)) {
+        return res.status(400).json({ error: 'Indicado inválido' });
+      }
+      indicado_id = null;
+    } else if (!Number.isInteger(indicado_id) || indicado_id < 1) {
       return res.status(400).json({ error: 'Indicado inválido' });
     }
 
     const result = await pool.query(
-      'INSERT INTO vencedores (category, year, indicado_id) VALUES ($1, $2, $3) RETURNING id, year',
-      [category, year, indicado_id]
+      'INSERT INTO vencedores (category, year, indicado_id, indicado_nome) VALUES ($1, $2, $3, $4) RETURNING id, year',
+      [category, year, indicado_id, nome]
     );
     res.status(201).json({ message: 'Vencedor registrado' });
   } catch (error) {
@@ -430,7 +438,13 @@ export const list_recomendacoes = async (req, res) => {
 
 export const list_vencedores = async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM vencedores');
+    const result = await pool.query(`
+      SELECT v.id, v.category, v.year, v.indicado_id,
+             COALESCE(v.indicado_nome, i.name) AS indicado_nome
+      FROM vencedores v
+      LEFT JOIN indicados i ON i.id = v.indicado_id
+      ORDER BY v.year DESC, v.id DESC
+    `);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: 'Erro no servidor' });

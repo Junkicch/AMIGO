@@ -37,6 +37,7 @@ function Vencedores() {
                 <div className="vencedores-page-rect"></div>
                 <p className="vencedores-page-text">
                   {item.category} - {item.year}
+                  {item.indicado_nome ? ` - ${item.indicado_nome}` : ''}
                 </p>
               </div>
             </section>

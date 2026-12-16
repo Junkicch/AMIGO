@@ -125,6 +125,18 @@ describe('../controllers/authController.js', () => {
     expect(res.json).toHaveBeenCalledWith({ message: 'Vencedor registrado' });
   });
 
+  it('vencedores - aceita indicado_nome histórico sem indicado_id', async () => {
+    pool.query.mockResolvedValue({ rows: [{ id: 1 }] });
+    const req = { body: { category: 'filme', year: 2025, indicado_nome: 'Filme Antigo' } };
+    const res = mockRes();
+    await authController.vencedores(req, res);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Vencedor registrado' });
+    expect(pool.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO vencedores'),
+      ['filme', 2025, null, 'filme antigo']
+    );
+  });
+
   it('vencedores - deve retornar error', async () => {
     const req = { body: { category: 'filme', year: 2101, indicado_id: 1 } };
     const res = mockRes();
@@ -195,12 +207,13 @@ describe('../controllers/authController.js', () => {
     expect(res.json).toHaveBeenCalledWith([{ id: 1, name: 'Filme', author: 'Autor', month: 'Janeiro' }]);
   });
 
-  it('list_vencedores - deve retornar todos os vencedores', async () => {
-    pool.query.mockResolvedValue({ rows: [{ id: 1, year: 2024, indicado_id: 1 }] });
+  it('list_vencedores - deve retornar o nome do indicado', async () => {
+    pool.query.mockResolvedValue({ rows: [{ id: 1, year: 2024, indicado_id: 1, indicado_nome: 'filme antigo' }] });
     const req = {};
     const res = mockRes();
     await authController.list_vencedores(req, res);
-    expect(res.json).toHaveBeenCalledWith([{ id: 1, year: 2024, indicado_id: 1 }]);
+    expect(res.json).toHaveBeenCalledWith([{ id: 1, year: 2024, indicado_id: 1, indicado_nome: 'filme antigo' }]);
+    expect(pool.query).toHaveBeenCalledWith(expect.stringContaining('COALESCE(v.indicado_nome, i.name)'));
   });
 
   it('list_all_indicados - deve retornar indicados com nome do usuario', async () => {

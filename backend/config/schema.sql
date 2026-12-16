@@ -30,8 +30,13 @@ CREATE TABLE vencedores (
   id SERIAL PRIMARY KEY,
   category VARCHAR(100) NOT NULL,
   year INTEGER NOT NULL,
-  indicado_id INTEGER NOT NULL,
-  FOREIGN KEY (indicado_id) REFERENCES indicados(id) ON DELETE CASCADE
+  -- Premiações atuais usam indicado_id; registros históricos podem usar apenas indicado_nome.
+  indicado_id INTEGER,
+  indicado_nome VARCHAR(100),
+  FOREIGN KEY (indicado_id) REFERENCES indicados(id) ON DELETE CASCADE,
+  CONSTRAINT vencedores_indicado_check CHECK (
+    indicado_id IS NOT NULL OR (indicado_nome IS NOT NULL AND btrim(indicado_nome) <> '')
+  )
 );
 
 -- Votos: um usuário vota no máximo uma vez por indicado (último voto vence)

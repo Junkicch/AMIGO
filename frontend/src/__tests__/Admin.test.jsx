@@ -242,6 +242,39 @@ test("Admin - submit vencedor com sucesso usando nome do indicado", async () => 
   });
 });
 
+test("Admin - submit vencedor histórico com nome livre", async () => {
+  renderAsAdmin();
+  globalThis.fetch.mockImplementation((url) => {
+    if (String(url).includes('/api/admin/vencedores')) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ message: 'Vencedor adicionado' })
+      });
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+  });
+
+  fireEvent.click(screen.getByText('Vencedores'));
+  fireEvent.click(document.querySelector('input[name="historico"]'));
+  fireEvent.change(getInput('category'), { target: { value: 'filme' } });
+  fireEvent.change(getInput('year'), { target: { value: '2025' } });
+  fireEvent.change(getInput('indicado_nome'), { target: { value: 'filme antigo' } });
+  fireEvent.click(screen.getByText('Adicionar'));
+
+  await waitFor(() => {
+    expect(screen.getByText('Vencedor adicionado')).toBeDefined();
+  });
+
+  const calls = globalThis.fetch.mock.calls.filter(
+    (call) => String(call[0]).includes('/api/admin/vencedores')
+  );
+  expect(JSON.parse(calls[0][1].body)).toEqual({
+    category: 'filme',
+    year: 2025,
+    indicado_nome: 'filme antigo'
+  });
+});
+
 test("Admin - submit recomendação com sucesso", async () => {
   renderAsAdmin();
   globalThis.fetch.mockResolvedValue({
