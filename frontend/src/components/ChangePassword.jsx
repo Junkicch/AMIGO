@@ -21,15 +21,21 @@ function ChangePassword() {
       setToken(resetToken)
       
       fetch(`${API_BASE_URL}/api/verify-reset-token/${resetToken}`)
-        .then(res => res.json())
-        .then(data => {
+        .then(async (res) => {
+          const data = await res.json()
+          if (!res.ok) {
+            throw new Error(data.error || 'Link inválido ou expirado')
+          }
+          return data
+        })
+        .then((data) => {
           if (data.valid) {
             setUserName(data.name)
           } else {
             setError('Link inválido ou expirado')
           }
         })
-        .catch(() => setError('Erro ao validar link'))
+        .catch((err) => setError(err.message || 'Erro ao validar link'))
         .finally(() => setValidating(false))
     } else {
       setError('Link inválido')

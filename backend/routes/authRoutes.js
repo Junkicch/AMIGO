@@ -30,8 +30,8 @@ const router = Router();
 
 // Rotas públicas
 router.post('/login', rateLimiter, login);
-router.post('/request-password-reset', rateLimiter, requestPasswordReset);
-router.post('/reset-password', rateLimiter, resetPassword);
+router.post('/request-password-reset', requestPasswordReset);
+router.post('/reset-password', resetPassword);
 router.get('/verify-reset-token/:token', verifyResetToken);
 router.get('/list_recomendacoes', list_recomendacoes);
 router.get('/list_vencedores', list_vencedores);

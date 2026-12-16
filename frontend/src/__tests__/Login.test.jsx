@@ -1,4 +1,5 @@
 import { test, expect, beforeEach, vi } from 'vitest';
+import { API_BASE_URL } from '../utils/api';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Login from '../components/Login.jsx';
 
@@ -32,7 +33,7 @@ test("Login - login com sucesso", async () => {
   });
   expect(localStorage.getItem('token')).toBe('fake-token');
   expect(globalThis.fetch).toHaveBeenCalledWith(
-    'http://localhost:3001/api/login',
+    `${API_BASE_URL}/api/login`,
     expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({ email: 'admin@amigo.com', password: 'Senha@123' })

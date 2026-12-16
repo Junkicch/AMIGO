@@ -1,4 +1,5 @@
 import { test, expect, beforeEach, vi } from 'vitest';
+import { API_BASE_URL } from '../utils/api';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Admin from '../components/Admin.jsx';
 
@@ -129,7 +130,7 @@ test("Admin - fetch indicados ao trocar para aba", async () => {
   fireEvent.click(screen.getByText('Indicados'));
   await waitFor(() => {
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      'http://localhost:3001/api/admin/all_indicados',
+      `${API_BASE_URL}/api/admin/all_indicados`,
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }) })
     );
     expect(screen.getByText('Filme A')).toBeDefined();
@@ -308,7 +309,7 @@ test("Admin - aba Usuários lista usuários via list_users", async () => {
   fireEvent.click(screen.getByText('Usuários'));
   await waitFor(() => {
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      'http://localhost:3001/api/admin/list_users',
+      `${API_BASE_URL}/api/admin/list_users`,
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }) })
     );
     expect(screen.getByText('João')).toBeDefined();
@@ -342,7 +343,7 @@ test("Admin - remover usuário chama deleteUsers e atualiza a lista", async () =
   await waitFor(() => {
     expect(window.confirm).toHaveBeenCalledWith('Remover o usuário João?');
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      'http://localhost:3001/api/admin/deleteUsers',
+      `${API_BASE_URL}/api/admin/deleteUsers`,
       expect.objectContaining({
         method: 'DELETE',
         headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }),
@@ -449,7 +450,7 @@ test("Admin - criar indicado calcula points = 6 - place", async () => {
     expect(screen.getByText('Indicado registrado')).toBeDefined();
   });
   const post = globalThis.fetch.mock.calls.find((c) => c[1]?.method === 'POST');
-  expect(post[0]).toBe('http://localhost:3001/api/indicados');
+  expect(post[0]).toBe(`${API_BASE_URL}/api/indicados`);
   expect(JSON.parse(post[1].body)).toEqual({
     name: 'Filme X',
     category: 'Filme',
@@ -491,7 +492,7 @@ test("Admin - remover indicado chama DELETE e atualiza a lista", async () => {
   await waitFor(() => {
     expect(window.confirm).toHaveBeenCalledWith('Remover o indicado Filme A?');
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      'http://localhost:3001/api/admin/indicados/1',
+      `${API_BASE_URL}/api/admin/indicados/1`,
       expect.objectContaining({
         method: 'DELETE',
         headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }),
@@ -564,7 +565,7 @@ test("Admin - botão Para votação abre a votação via PUT", async () => {
 
   await waitFor(() => {
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      'http://localhost:3001/api/admin/indicados/1/voting',
+      `${API_BASE_URL}/api/admin/indicados/1/voting`,
       expect.objectContaining({
         method: 'PUT',
         headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }),

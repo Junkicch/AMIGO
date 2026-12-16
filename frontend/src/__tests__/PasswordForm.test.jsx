@@ -1,4 +1,5 @@
 import { test, expect, beforeEach, vi } from 'vitest';
+import { API_BASE_URL } from '../utils/api';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PasswordForm from '../components/PasswordForm.jsx';
 
@@ -42,7 +43,7 @@ test("PasswordForm - submit com sucesso envia name, email, currentPassword e pas
   expect(await screen.findByText('Senha alterada com sucesso')).toBeDefined();
 
   const call = globalThis.fetch.mock.calls[0];
-  expect(call[0]).toBe('http://localhost:3001/api/update');
+  expect(call[0]).toBe(`${API_BASE_URL}/api/update`);
   expect(call[1].method).toBe('PUT');
   expect(call[1].headers.Authorization).toBe('Bearer fake-token');
   expect(JSON.parse(call[1].body)).toEqual({

@@ -72,7 +72,17 @@ test("ChangePassword - erro ao validar token", async () => {
   window.location.hash = '#change-password?token=error123';
   globalThis.fetch.mockRejectedValueOnce(new Error('Network error'));
   render(<ChangePassword />);
-  expect(await screen.findByText('Erro ao validar link')).toBeDefined();
+  expect(await screen.findByText('Network error')).toBeDefined();
+});
+
+test("ChangePassword - mostra erro do backend ao validar token inválido", async () => {
+  window.location.hash = '#change-password?token=expired123';
+  globalThis.fetch.mockResolvedValueOnce({
+    ok: false,
+    json: () => Promise.resolve({ error: 'Token inválido ou expirado' })
+  });
+  render(<ChangePassword />);
+  expect(await screen.findByText('Token inválido ou expirado')).toBeDefined();
 });
 
 test("ChangePassword - senhas não coincidem", async () => {

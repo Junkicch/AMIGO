@@ -1,4 +1,5 @@
 import { test, expect, beforeEach, vi } from 'vitest';
+import { API_BASE_URL } from '../utils/api';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import User from '../components/User.jsx';
 
@@ -123,7 +124,7 @@ test("User - submit indicado com sucesso calcula pontos pela posição", async (
     expect(screen.getByText('Filme B')).toBeDefined();
   });
   const post = globalThis.fetch.mock.calls.find((c) => c[1]?.method === 'POST');
-  expect(post[0]).toBe('http://localhost:3001/api/indicados');
+  expect(post[0]).toBe(`${API_BASE_URL}/api/indicados`);
   expect(JSON.parse(post[1].body)).toEqual({
     name: 'Filme B',
     category: 'Série',
@@ -270,7 +271,7 @@ test("User - votação por categoria: posições e confirmação indo para a pr�
 
   const posts = globalThis.fetch.mock.calls.filter((c) => c[1]?.method === 'POST');
   expect(posts).toHaveLength(2);
-  expect(posts[0][0]).toBe('http://localhost:3001/api/voting');
+  expect(posts[0][0]).toBe(`${API_BASE_URL}/api/voting`);
   expect(JSON.parse(posts[0][1].body)).toEqual({
     category: 'filme',
     votes: [
