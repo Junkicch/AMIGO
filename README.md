@@ -125,7 +125,10 @@ cd backend
 npm install
 ```
 
-Configure no `.env`: `DATABASE_URL` (Neon) e `BLOB_READ_WRITE_TOKEN` (Vercel Blob).
+Configure no `.env`: `DATABASE_URL` (Neon). Para usar o Vercel Blob localmente,
+conecte o store também ao ambiente **Development** na aba *Projects* do Blob,
+rode `vercel link` e `vercel env pull` dentro de `backend/`. O código carrega
+`.env.local` automaticamente e o SDK autentica via OIDC, sem token fixo.
 
 Criar banco de dados:
 ```sql
@@ -184,10 +187,14 @@ Acesse: `http://localhost:5173`
 
 Configure as env vars nos respectivos projetos da Vercel:
 
-- Backend: `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `JWT_SECRET`,
+- Backend: `DATABASE_URL`, `JWT_SECRET`,
   `FRONTEND_URL=https://amigo-lvlb.vercel.app`, `SEED_ADMIN_EMAIL`,
   `SEED_ADMIN_PASSWORD`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`.
 - Frontend: `VITE_API_BASE_URL=https://amigo-sable-beta.vercel.app`.
+
+O Vercel Blob não exige `BLOB_READ_WRITE_TOKEN` quando roda na Vercel: conecte o
+store ao projeto no ambiente **Production** e a plataforma injeta
+`BLOB_STORE_ID` e `VERCEL_OIDC_TOKEN`. O SDK `@vercel/blob` usa OIDC por padrão.
 
 Após alterar env vars do frontend na Vercel, é necessário **fazer um novo deploy**
 porque `VITE_*` é embutido no bundle durante o build. O backend também precisa

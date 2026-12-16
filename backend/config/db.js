@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.js';
 import pg from 'pg';
 
 // Nos testes, usa um Postgres local explícito para não exigir acesso de rede
